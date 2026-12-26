@@ -5,16 +5,56 @@
  */
 namespace Patami\IPS\IO {
     class IOModule {}
+    // Symcon boundary stub for exercising the actual WebHook gateway.
+    class WebHookIOModule extends IOModule {
+        public $InstanceID = 7;
+        public $properties = [];
+        public $buffers = [];
+        public $debug = [];
+        public $fields = [];
+        public function GetId() { return $this->InstanceID; }
+        public function Debug($tag, $message, array $data = null) {
+            $this->debug[] = [$tag,$message,$data];
+            return $this;
+        }
+        public function Create() {}
+        public function RegisterPropertyBoolean($n,$v) { $this->properties[$n]=$v; }
+        public function RegisterPropertyInteger($n,$v) { $this->properties[$n]=$v; }
+        public function RegisterPropertyString($n,$v) { $this->properties[$n]=$v; }
+        public function ReadPropertyBoolean($n) { return (bool)($this->properties[$n]??false); }
+        public function ReadPropertyString($n) { return (string)($this->properties[$n]??''); }
+        public function ReadPropertyInteger($n) { return (int)($this->properties[$n]??0); }
+        public function GetBuffer($n) { return $this->buffers[$n]??''; }
+        public function SetBuffer($n,$v) { $this->buffers[$n]=$v; }
+        public function UpdateFormField($n,$f,$v) { $this->fields[$n][$f]=$v; }
+        protected function GetConfigurationFormData() { return ['elements'=>[],'actions'=>[],'status'=>[]]; }
+        public function Configure() {}
+    }
 }
 namespace Patami\IPS\I18N {
     class Translator { public static function Get($key) { return $key; } }
 }
+namespace Patami\IPS\Objects {
+    class VariableProfiles {
+        const TYPE_SWITCH='~Switch';
+        public static function GetByName($name) {
+            return new class {
+                public function GetAssociationByValue($value) {
+                    return new class { public function GetName() { return 'Aus'; } };
+                }
+            };
+        }
+    }
+}
 namespace Patami\IPS\System {
     class IPS {
         public static function GetInstance($id) {
-            return ['ModuleInfo'=>['ModuleID'=>'{F14921A2-405D-4576-A389-95FB9A5CD730}']];
+            return ['ModuleInfo'=>['ModuleID'=>'{F14921A2-405D-4576-A389-95FB9A5CD730}'],'InstanceStatus'=>102];
         }
-        public static function GetInstanceListByModuleId($id) { return [42]; }
+        public static function GetInstanceListByModuleId($id) { return $GLOBALS['instanceIds']??[42]; }
+        public static function GetProperty($id,$name) { return $name==='IntentType'?1:46711; }
+        public static function SemaphoreEnter($name,$timeout) { return true; }
+        public static function SemaphoreLeave($name) {}
     }
 }
 namespace {
@@ -37,8 +77,13 @@ namespace {
         public function ReadIntentProperty(SDK\ModuleIntent $intent, $name) { return null; }
         public function Debug($tag, $message, array $data = null) {}
     }
-    function ACSIntent_GetParentId($id) { return $id === 42 ? 7 : 99; }
-    function ACSIntent_GetIntentName($id) { return 'GetHaus'; }
+    class GatewayIO extends SDK\WebHookIOModule {
+        public function Dispatch($data) { return $this->ProcessRequest(json_encode($data)); }
+        public function Form() { return $this->GetConfigurationFormData(); }
+        public function GetLocale() { return 'de-DE'; }
+    }
+    function ACSIntent_GetParentId($id) { return in_array($id,[42,44],true) ? 7 : 99; }
+    function ACSIntent_GetIntentName($id) { return $id===44 ? 'AMAZON.NextIntent' : 'GetHaus'; }
     $calls = 0;
     $returnDirective = false;
     $directive = ['type'=>'AudioPlayer.Play','playBehavior'=>'ENQUEUE',
@@ -47,6 +92,10 @@ namespace {
     function ACSIntent_Execute($id, $request) {
         global $calls, $returnDirective, $directive;
         $calls++;
+        $GLOBALS['lastHandler']=$id;
+        $GLOBALS['lastIntent']=$request->GetIntentName();
+        if (!empty($GLOBALS['throwHandler'])) throw new \RuntimeException('test action error');
+
         if ($request->IsAudioEvent()) {
             check($request->GetIntentName()==='GetHaus','callback intent selected');
             check($request->GetSessionId()===null,'sessionless request');
@@ -113,6 +162,73 @@ namespace {
     check($r->GetData()['response']['directives'][0]['type']==='Alexa.Presentation.APL.RenderDocument',
         'ordinary APL directive preserved');
     check(!SDK\Response::Create()->IsAudioEventResponse(),'audio response scope does not leak');
+    // Actual gateway, with new functionality disabled: the previous request path still works.
+    $gateway=new GatewayIO();
+    $gateway->Create();
+    $gateway->properties['ApplicationID']='test-app';
+    $gateway->properties['UserID']='test-user';
+    $gateway->properties['LaunchIntentID']=42;
+    $gateway->properties['AudioEventIntentID']=42;
+    $old=$calls;
+    $r=$gateway->Dispatch($bad);
+    check($calls===$old+1 && $r->HasDirective('Alexa.Presentation.APL.RenderDocument'),'gateway legacy intent');
+    $diag=json_decode($gateway->GetGatewayDiagnostics(),true);
+    check($diag['events'][0]['routes'][0]['id']===42,'gateway records actual instance');
+    check($diag['events'][0]['signature']==='not_checked','compatibility mode untouched');
+    check(!str_contains($gateway->GetGatewayDiagnostics(),'test-user'),'gateway does not expose identity');
+    check($diag['intents'][0]['action']===46711,'inventory action ID');
+    check(in_array('missing',array_column($diag['intents'],'status'),true),'inventory missing audio intents');
+    check(is_array($gateway->Form()['elements']),'form builds');
+    $gateway->RefreshGatewayDiagnostics();
+    check(isset($gateway->fields['GatewayDiagnosticJson']['value']),'diagnosis refresh');
+    $gateway->properties['GatewaySignatureMode']=1;
+    $_SERVER=[];
+    $old=$calls;
+    $gateway->Dispatch($bad);
+    check($calls===$old+1,'observe mode preserves legacy route with missing signature');
+    $gateway->properties['GatewaySignatureMode']=2;
+    $old=$calls;
+    $gateway->Dispatch($bad);
+    check($calls===$old && http_response_code()===400,'enforce mode rejects unsigned');
+    $gateway->properties['GatewaySignatureMode']=0;
+    $gateway->Dispatch($base);
+    check($calls===$old,'unsigned audio callback rejected');
+    $gateway->Debug('Incoming Request Data',json_encode($bad));
+    check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'raw debug sanitized');
+    $info=SDK\GatewayDiagnostics::RequestInfo($bad);
+    check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
+    check(!str_contains(json_encode($info),'test-token'),'no request tokens');
+    check(SDK\GatewayDiagnostics::MatchesIdentity($bad,'test-app','test-user',true),'identity check');
+    $conflict=$bad; $conflict['context']['System']['user']['userId']='wrong';
+    check(!SDK\GatewayDiagnostics::MatchesIdentity($conflict,'test-app','test-user',true),'conflicting identity');
+    $history=[];
+    for($i=0;$i<65;$i++) $history=SDK\GatewayDiagnostics::Append($history,['i'=>$i]);
+    check(count($history)===60 && $history[0]['i']===5,'bounded history');
+    $next=$bad;
+    $next['request']['intent']['name']='AMAZON.NextIntent';
+    $next['context']['AudioPlayer']=['token'=>'iah-audio-test'];
+    check(SDK\GatewayDiagnostics::IsVoiceCandidate($next),'voice candidate');
+    $noToken=$next; unset($noToken['context']['AudioPlayer']);
+    check(!SDK\GatewayDiagnostics::IsVoiceCandidate($noToken),'no token no fallback');
+    $stop=$next; $stop['request']['intent']['name']='AMAZON.StopIntent';
+    check(!SDK\GatewayDiagnostics::IsVoiceCandidate($stop),'stop not rerouted');
+    $gateway->properties['AudioVoiceFallback']=true;
+    $gateway->Dispatch($next);
+    check($calls===$old,'unsigned fallback never dispatched');
+    $apl=$bad; $apl['request']['type']='Alexa.Presentation.APL.UserEvent';
+    $apl['request']['arguments']=['GetHaus','test'];
+    $gateway->properties['APLEventIntentID']=42;
+    $gateway->Dispatch($apl);
+    check($calls===$old,'unsigned explicit APL rejected');
+    $gateway->properties['APLEventIntentID']=0;
+    $r=SDK\Response::Create()->AddAPLExecuteCommands([['type'=>'Idle']], 'doc1');
+    check($r->HasDirective('Alexa.Presentation.APL.ExecuteCommands'),'APL helper');
+    $r->AddAudioPlayerPlay('https://example.invalid/audio','track','ENQUEUE',0,'previous');
+    check($r->GetDirectives()[1]['audioItem']['stream']['expectedPreviousToken']==='previous','enqueue helper');
+    rejects(function(){SDK\Response::Create()->AddAudioPlayerPlay('https://example.invalid/audio','track','ENQUEUE');},'enqueue missing token');
+    rejects(function(){SDK\Response::Create()->AddAudioPlayerPlay('http://example.invalid/audio','track');},'non HTTPS stream');
+    $request=new SDK\WebHookRequest($io,$next,'de-DE');
+    check($request->GetRequestedIntentName()==='AMAZON.NextIntent' && $request->GetAudioPlayerContext()['token']==='iah-audio-test','request getters');
     $r=SDK\Response::Create()->AsAudioEventResponse()->AddDirective(['type'=>'Alexa.Presentation.APL.RenderDocument']);
     check($r->GetText()==='{"version":"1.0","response":{}}','non-audio callback directives removed');
     $v=SDK\AudioRequestVerifier::class;
@@ -144,6 +260,51 @@ namespace {
         $body='{"example":"original"}';
         openssl_sign($body,$sig,$key,OPENSSL_ALGO_SHA256);
         $v::VerifyCertificateAndSignature($body,$sig,$pem.$capem,$dir.'/ca.pem');
+        // Verified end-to-end gateway calls; no external request required.
+        $url='https://s3.amazonaws.com/echo.api/test.pem';
+        $cache=['url'=>$url,'pem'=>$pem.$capem,'until'=>time()+60];
+        $gateway->properties['AudioEventCAFile']=$dir.'/ca.pem';
+        $gateway->SetBuffer('AlexaSigningCertificate',json_encode($cache));
+        $signed=function($data) use($key,$url,$gateway){
+            openssl_sign(json_encode($data),$sig,$key,OPENSSL_ALGO_SHA256);
+            $_SERVER=['HTTP_SIGNATURECERTCHAINURL'=>$url,'HTTP_SIGNATURE_256'=>base64_encode($sig)];
+            return $gateway->Dispatch($data);
+        };
+        $old=$calls;
+        $r=$signed($next);
+        check($calls===$old+1 && $GLOBALS['lastHandler']===42 && $GLOBALS['lastIntent']==='AMAZON.NextIntent','signed voice fallback preserves intent name');
+        check(!$gateway->IsGatewaySignatureVerified(),'verification reset after request');
+        $GLOBALS['instanceIds']=[42,44];
+        $r=$signed($next);
+        check($calls===$old+2 && $GLOBALS['lastHandler']===44,'explicit voice intent takes precedence');
+        $GLOBALS['instanceIds']=[42];
+        $gateway->properties['AudioVoiceFallback']=false;
+        $signed($next);
+        check($calls===$old+2,'explicit opt-out');
+        $gateway->properties['APLEventIntentID']=42;
+        $signed($apl);
+        check($calls===$old+3 && $GLOBALS['lastHandler']===42,'configured signed APL routed');
+        $GLOBALS['throwHandler']=true;
+        $signed($apl);
+        $GLOBALS['throwHandler']=false;
+        check($calls===$old+4,'explicit APL never executes action twice');
+        $gateway->properties['APLEventIntentID']=43;
+        $signed($apl);
+        check($calls===$old+4,'explicit APL refuses other webhook');
+        $gateway->properties['APLEventIntentID']=0;
+        $gateway->properties['GatewaySignatureMode']=2;
+        $signed($bad);
+        check($calls===$old+5,'strict mode signed legacy intent');
+        $returnDirective=true;
+        $signed($event);
+        check($calls===$old+6,'signed background audio accepted');
+        $notification=$base;
+        $notification['request']['type']='System.ExceptionEncountered';
+        $notification['request']['error']=['type'=>'INVALID_RESPONSE','message'=>'private-text'];
+        $res=$signed($notification);
+        check($calls===$old+6 && $res->GetText()==='{"version":"1.0","response":{}}','signed error notification no action');
+        check(!str_contains($gateway->GetGatewayDiagnostics(),'private-text'),'error message not exposed');
+
         rejects(function() use($v,$body,$sig,$pem,$capem,$dir){
             $v::VerifyCertificateAndSignature($body.' ',$sig,$pem.$capem,$dir.'/ca.pem');
         },'modified body rejected');

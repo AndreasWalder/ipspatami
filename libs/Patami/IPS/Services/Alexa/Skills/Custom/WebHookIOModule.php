@@ -8,7 +8,7 @@
  *
  * @author Florian Wiethoff <florian.wiethoff@patami.com>
  * @copyright 2017 Florian Wiethoff
- * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks.
+ * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks; optional gateway diagnostics and verification.
  *
  * @license GPL
  * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -82,6 +82,10 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $this->RegisterPropertyInteger('LaunchIntentID', 0);
         $this->RegisterPropertyInteger('AudioEventIntentID', 0);
         $this->RegisterPropertyString('AudioEventCAFile', '');
+        $this->RegisterPropertyInteger('GatewaySignatureMode', 0);
+        $this->RegisterPropertyBoolean('ProtectGatewayDebug', true);
+        $this->RegisterPropertyBoolean('AudioVoiceFallback', false);
+        $this->RegisterPropertyInteger('APLEventIntentID', 0);
     }
 
     /**
@@ -101,6 +105,35 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
                 array('type' => 'Label', 'label' => 'Optional: Audio-Ereignisse an einen Intent dieses WebHooks weiterleiten. Skill-ID, Benutzer-ID und Amazon-Signatur werden geprüft.'),
                 array('type' => 'SelectInstance', 'name' => 'AudioEventIntentID', 'caption' => 'Audio-Ereignis-Intent (0 = deaktiviert)'),
                 array('type' => 'ValidationTextBox', 'name' => 'AudioEventCAFile', 'caption' => 'CA-Zertifikatdatei auf dem Symcon-Server (optional)')
+            ));
+
+        $data['elements'][] = array('type'=>'ExpansionPanel','caption'=>'Alexa – optionale Erweiterungen',
+            'items'=>array(
+                array('type'=>'CheckBox','name'=>'AudioVoiceFallback','caption'=>'Fehlende Audio-Sprach-Intents an Audio-Ereignis-Intent weiterleiten'),
+                array('type'=>'SelectInstance','name'=>'APLEventIntentID','caption'=>'APL-UserEvent-Intent (0 = bestehende APL-Routen)'),
+                array('type'=>'Select','name'=>'GatewaySignatureMode','caption'=>'Signaturprüfung normaler Anfragen',
+                    'options'=>array(
+                        array('label'=>'Kompatibel (bisherige Prüfung)','value'=>0),
+                        array('label'=>'Beobachten (prüfen, nicht blockieren)','value'=>1),
+                        array('label'=>'Erzwingen (nur gültig signierte Anfragen)','value'=>2))),
+                array('type'=>'CheckBox','name'=>'ProtectGatewayDebug','caption'=>'Sensible Gateway-Debugdetails ausblenden'),
+                array('type'=>'Label','label'=>'Neue Weiterleitungen sind optional. Audio-Ereignisse bleiben immer signaturgeprüft. Vor dem Erzwingen zunächst Beobachten testen.')
+            ));
+        $diagnosticJson=$this->GetGatewayDiagnostics();
+        $diagnosticData=json_decode($diagnosticJson,true);
+        $data['actions'][]=array('type'=>'ExpansionPanel','caption'=>'Alexa – Diagnose / Intent-Zuordnung',
+            'items'=>array(
+                array('type'=>'Button','caption'=>'Diagnose aktualisieren','onClick'=>'ACSWebHook_RefreshGatewayDiagnostics($id);'),
+                array('type'=>'List','name'=>'GatewayIntentRows','caption'=>'Intent-Zuordnung (nur lesend)',
+                    'rowCount'=>12,'add'=>false,'delete'=>false,'loadValuesFromConfiguration'=>false,
+                    'columns'=>array(
+                        array('name'=>'intent','caption'=>'Intent','width'=>'230px','save'=>false),
+                        array('name'=>'id','caption'=>'Instanz','width'=>'85px','save'=>false),
+                        array('name'=>'action','caption'=>'Action-Skript','width'=>'115px','save'=>false),
+                        array('name'=>'status','caption'=>'Status','width'=>'150px','save'=>false)),
+                    'values'=>$diagnosticData['intents']??array()),
+                array('type'=>'ValidationTextBox','name'=>'GatewayDiagnosticJson','caption'=>'Diagnose-JSON (letzte 60 Anfragen, ohne Zugangsdaten)',
+                    'value'=>$diagnosticJson,'multiline'=>true,'width'=>'100%')
             ));
 
         // Add the configuration field to select the LaunchRequest intent instance if it should be displayed
@@ -267,44 +300,244 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         return (int)$this->ReadPropertyInteger('AudioEventIntentID');
     }
 
-    /** Route and authenticate audio separately; existing skills use the original path. */
+    /** Per-request data only. It is reset in finally, never used as persistent authentication. */
+    private $gatewayTrace = null;
+    private $gatewaySignatureVerified = false;
+
+    public function GetAPLEventIntentId()
+    {
+        return (int)$this->ReadPropertyInteger('APLEventIntentID');
+    }
+
+    public function IsGatewaySignatureVerified()
+    {
+        return $this->gatewaySignatureVerified === true;
+    }
+
+    public function MayUseAudioVoiceFallback(array $data, $intentName)
+    {
+        return $this->ReadPropertyBoolean('AudioVoiceFallback') && $this->GetAudioEventIntentId()>0
+            && $this->IsGatewaySignatureVerified() && GatewayDiagnostics::IsVoiceCandidate($data)
+            && $intentName===($data['request']['intent']['name']??null);
+    }
+
+    /** Do not let new diagnostic storage, logging or formatting interrupt the working Skill. */
+    public function RecordGatewayRoute($kind, $name, $id=0)
+    {
+        if (!is_array($this->gatewayTrace)) return;
+        $name=GatewayDiagnostics::Name($name);
+        if (!in_array($kind,array('InstanceIntent','ModuleIntent','audio_fallback','apl_explicit','audio_event'),true))
+            $kind='handler';
+        if (count($this->gatewayTrace['routes'])<8) {
+            $entry=array('kind'=>$kind,'name'=>$name,'id'=>(int)$id);
+            $this->gatewayTrace['routes'][]=$entry;
+        }
+    }
+
+    public function RecordGatewayError($error)
+    {
+        if (is_array($this->gatewayTrace))
+            $this->gatewayTrace['error']=is_object($error)?get_class($error):'handler_error';
+    }
+
+    /** The raw debug switch only affects this WebHook, not the action scripts or other modules. */
+    public function Debug($tag, $message, array $data = null)
+    {
+        try {
+            if ($this->ReadPropertyBoolean('ProtectGatewayDebug')) {
+                $message=GatewayDiagnostics::SafeDebug($tag,$message);
+                $data=null;
+            }
+        } catch (\Throwable $ignored) {}
+        return parent::Debug($tag,$message,$data);
+    }
+
+    private function GatewayHistory()
+    {
+        try {
+            $history=json_decode((string)$this->GetBuffer('GatewayEvents'),true);
+            return is_array($history)?$history:array();
+        } catch (\Throwable $ignored) { return array(); }
+    }
+
+    private function StoreGatewayTrace(array $event)
+    {
+        $lock='Patami.gateway.'.(int)$this->InstanceID;
+        $locked=false;
+        try {
+            $locked=IPS::SemaphoreEnter($lock,50);
+            if ($locked) {
+                $events=GatewayDiagnostics::Append($this->GatewayHistory(),$event);
+                $encoded=json_encode($events);
+                if (is_string($encoded)) $this->SetBuffer('GatewayEvents',$encoded);
+            }
+        } catch (\Throwable $ignored) {
+            // Diagnostics may be dropped; never delay or re-execute a live command.
+        } finally {
+            if ($locked) {
+                try { IPS::SemaphoreLeave($lock); } catch (\Throwable $ignored) {}
+            }
+        }
+    }
+
+    public function GetGatewayIntentInventory()
+    {
+        $rows=array();
+        $seen=array();
+        try {
+            foreach (IPS::GetInstanceListByModuleId(InstanceIntent::INTENT_MODULE_ID) as $id) {
+                if ((int)ACSIntent_GetParentId($id)!==(int)$this->InstanceID) continue;
+                $instance=IPS::GetInstance($id);
+                $name=GatewayDiagnostics::Name(ACSIntent_GetIntentName($id));
+                if ($name==='') continue;
+                $mode=(int)IPS::GetProperty($id,'IntentType');
+                $script=$mode===1?(int)IPS::GetProperty($id,
+                    'Patami_IPS_Services_Alexa_Skills_Custom_Intents_Custom_ScriptIntent_ScriptID'):0;
+                $active=(int)($instance['InstanceStatus']??0)===102;
+                $rows[]=array('intent'=>$name,'id'=>(int)$id,'action'=>$script,
+                    'status'=>$active?'active':'inactive');
+                $seen[$name]=($seen[$name]??0)+1;
+            }
+            foreach ($this->GetIntentClassNames() as $class) {
+                $intent=$class::Create($this);
+                $name=GatewayDiagnostics::Name($intent->GetName());
+                if ($name!=='' && !isset($seen[$name])) {
+                    $rows[]=array('intent'=>$name,'id'=>0,'action'=>0,
+                        'status'=>$intent->IsEnabled()?'built_in':'built_in_disabled');
+                    $seen[$name]=1;
+                }
+            }
+        } catch (\Throwable $ignored) {
+            $rows[]=array('intent'=>'','id'=>0,'action'=>0,'status'=>'inventory_incomplete');
+        }
+        foreach ($rows as &$row) {
+            if (($seen[$row['intent']]??0)>1) $row['status']='duplicate';
+        }
+        unset($row);
+        foreach (GatewayDiagnostics::STANDARD_AUDIO_INTENTS as $name) {
+            if (!isset($seen[$name])) $rows[]=array('intent'=>$name,'id'=>0,'action'=>0,'status'=>'missing');
+        }
+        return $rows;
+    }
+
+    /** Public JSON export contains no raw HTTP body, token, spoken text or Amazon identifiers. */
+    public function GetGatewayDiagnostics()
+    {
+        return json_encode(array(
+            'version'=>'3.6',
+            'webhook'=>(int)$this->InstanceID,
+            'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),
+            'protectDebug'=>$this->ReadPropertyBoolean('ProtectGatewayDebug'),
+            'skillIdConfigured'=>$this->GetAllowedApplicationId()!=='',
+            'userIdConfigured'=>$this->GetAllowedUserId()!=='',
+            'audioEventIntent'=>$this->GetAudioEventIntentId(),
+            'audioVoiceFallback'=>$this->ReadPropertyBoolean('AudioVoiceFallback'),
+            'aplEventIntent'=>$this->GetAPLEventIntentId(),
+            'launchIntent'=>$this->GetLaunchIntentId(),
+            'intents'=>$this->GetGatewayIntentInventory(),
+            'events'=>$this->GatewayHistory()
+        ),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE);
+    }
+
+    public function RefreshGatewayDiagnostics()
+    {
+        $json=$this->GetGatewayDiagnostics();
+        $data=json_decode($json,true);
+        $this->UpdateFormField('GatewayDiagnosticJson','value',$json);
+        $this->UpdateFormField('GatewayIntentRows','values',json_encode($data['intents']??array()));
+        return $json;
+    }
+
+    /** Verify and remember only the public signing certificate, never the received signature/body. */
+    private function VerifyGatewayRequest($text,array $data,$requireContext)
+    {
+        if (!GatewayDiagnostics::MatchesIdentity($data,$this->GetAllowedApplicationId(),$this->GetAllowedUserId(),$requireContext))
+            throw new \RuntimeException('identity_mismatch');
+        $cache=array();
+        try {
+            $stored=json_decode((string)$this->GetBuffer('AlexaSigningCertificate'),true);
+            if (is_array($stored)) $cache=$stored;
+        } catch (\Throwable $ignored) {}
+        $next=AudioRequestVerifier::Verify($text,$data,$_SERVER,$this->ReadPropertyString('AudioEventCAFile'),$cache);
+        $this->gatewaySignatureVerified=true;
+        if ($next!==$cache) {
+            try { $this->SetBuffer('AlexaSigningCertificate',json_encode($next)); } catch (\Throwable $ignored) {}
+        }
+    }
+
+    /** Route new functionality only when explicitly selected; the legacy trait remains the default. */
     protected function ProcessRequest($text)
     {
-        $data = json_decode($text, true);
-        $type = $data['request']['type'] ?? null;
-        if (!WebHookRequest::IsAudioEventType($type)) {
-            return $this->ProcessStandardRequest($text);
-        }
-
-        $empty = Response::Create()->AsAudioEventResponse();
-        if (!$this->GetAudioEventIntentId()) {
-            $this->Debug('Audio callback', 'disabled (select audio event intent)');
-            return $empty;
-        }
-
+        $started=microtime(true);
+        $data=json_decode($text,true);
+        $data=is_array($data)?$data:array();
+        $type=$data['request']['type']??null;
+        $audio=WebHookRequest::IsAudioEventType($type);
+        $apl=$type===Request::TYPE_APL_USER_EVENT && $this->GetAPLEventIntentId()>0;
+        $backgroundError=$type===Request::TYPE_SYSTEM_EXCEPTION_ENCOUNTERED && !isset($data['session']['sessionId']);
+        $fallback=$this->ReadPropertyBoolean('AudioVoiceFallback') && $this->GetAudioEventIntentId()>0
+            && GatewayDiagnostics::IsVoiceCandidate($data);
+        $mode=(int)$this->ReadPropertyInteger('GatewaySignatureMode');
+        $strict=$audio||$apl||$backgroundError||$mode===2;
+        $response=null;
+        $this->gatewaySignatureVerified=false;
+        $this->gatewayTrace=GatewayDiagnostics::RequestInfo($data)+array(
+            'at'=>gmdate('c'),'signature'=>'not_checked','routes'=>array(),'result'=>'pending','error'=>'');
         try {
-            // Reject wrong identities before making an outbound certificate request.
-            $app = $data['context']['System']['application']['applicationId'] ?? null;
-            $user = $data['context']['System']['user']['userId'] ?? null;
-            if (!is_string($app) || !is_string($user) || $app === '' || $user === ''
-                || $app !== $this->GetAllowedApplicationId() || $user !== $this->GetAllowedUserId()) {
-                throw new \RuntimeException('identity_mismatch');
+            if ($audio && !$this->GetAudioEventIntentId()) {
+                $this->gatewayTrace['result']='audio_disabled';
+                return $response=Response::Create()->AsAudioEventResponse();
             }
-            AudioRequestVerifier::Verify($text, $data, $_SERVER,
-                $this->ReadPropertyString('AudioEventCAFile'));
+            if ($strict||$mode===1||$fallback) {
+                try {
+                    $this->VerifyGatewayRequest($text,$data,$audio||$backgroundError||$fallback);
+                    $this->gatewayTrace['signature']='verified';
+                } catch (\Throwable $e) {
+                    $this->gatewayTrace['signature']=$e instanceof AudioVerificationException
+                        ? $e->getMessage() : 'identity_or_verification_error';
+                    if ($strict) {
+                        $this->gatewayTrace['result']='signature_rejected';
+                        $this->Debug('Gateway verification rejected',$this->gatewayTrace['signature']);
+                        http_response_code(400);
+                        return $response=Response::Create()->AsAudioEventResponse();
+                    }
+                }
+            }
+
+            // Amazon reports device/response errors outside a session. No action script is invoked.
+            if ($backgroundError) {
+                $this->gatewayTrace['result']='system_notification';
+                return $response=Response::Create()->AsAudioEventResponse();
+            }
+
+            if (!$audio) {
+                $response=$this->ProcessStandardRequest($text);
+            } else {
+                $className=$this->GetRequestClassName();
+                $response=$className::CreateFromText($this,$text,$this->GetLocale())->Process();
+            }
+            $this->gatewayTrace['result']=$this->gatewayTrace['error']!==''?'handler_error':'processed';
+            return $response;
         } catch (\Throwable $e) {
-            $this->Debug('Audio callback rejected', $e instanceof AudioVerificationException
-                ? $e->getMessage() : 'identity_or_verification_error');
-            http_response_code(400);
-            return $empty;
-        }
-        try {
-            $className = $this->GetRequestClassName();
-            return $className::CreateFromText($this, $text, $this->GetLocale())->Process();
-        } catch (\Throwable $e) {
-            $this->Debug('Audio callback dispatch failed', get_class($e));
-            http_response_code(400);
-            return $empty;
+            $this->RecordGatewayError($e);
+            $this->gatewayTrace['result']='handler_error';
+            $this->Debug('Gateway dispatch failed',get_class($e));
+            if ($audio||$backgroundError) {
+                http_response_code(400);
+                return $response=Response::Create()->AsAudioEventResponse();
+            }
+            // Catch PHP-level errors without retrying an action. Normal Exceptions are
+            // still handled by the original trait as before.
+            return $response=Response::CreatePlainText('Der Skill konnte die Anfrage nicht verarbeiten.');
+        } finally {
+            try {
+                $this->gatewayTrace['elapsedMs']=(int)round((microtime(true)-$started)*1000);
+                if ($response instanceof Response)
+                    $this->gatewayTrace['response']=GatewayDiagnostics::ResponseInfo($response->GetData());
+                $this->StoreGatewayTrace($this->gatewayTrace);
+            } catch (\Throwable $ignored) {}
+            $this->gatewayTrace=null;
+            $this->gatewaySignatureVerified=false;
         }
     }
 

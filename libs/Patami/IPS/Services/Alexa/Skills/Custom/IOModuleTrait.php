@@ -232,6 +232,9 @@ trait IOModuleTrait
             }
         } catch (\Exception $e) {
             // Create an error response if an exception occurred
+            try {
+                if (method_exists($this, 'RecordGatewayError')) $this->RecordGatewayError($e);
+            } catch (\Throwable $ignored) {}
             $this->Debug('Caught Exception', get_class($e));
             $locale = isset($request)? $request->GetLocale(): $this->GetLocale();
             $response = $this->CreateExceptionResponse($e, $locale);

@@ -170,7 +170,7 @@ class ScriptIntent extends ModuleIntent
             "use \\Patami\\IPS\\Services\\Alexa\\Skills\\Custom\\Response;\n" .
             "use \\Patami\\IPS\\Services\\Alexa\\Skills\\Custom\\AskResponse;\n" .
             "use \\Patami\\IPS\\Services\\Alexa\\Skills\\Custom\\TellResponse;\n\n" .
-            "function ${funcName}(",
+            "function {$funcName}(",
             $script
         );
 
@@ -178,11 +178,14 @@ class ScriptIntent extends ModuleIntent
         ob_start();
 
         // Evaluate the script
-        $result = eval('?>' . $script);
+        try {
+            $result = eval('?>' . $script);
+        } finally {
+            $errors = ob_get_contents();
+            ob_end_clean();
+        }
 
         // Log errors, if any
-        $errors = ob_get_contents();
-        ob_end_clean();
         if ($errors != '') {
             $this->Debug('Script Parse Error', $errors);
             throw new InvalidActionScriptException();

@@ -2,6 +2,7 @@
 /**
  * Patami IPS Framework — addition for audio callbacks, 2026-12-27.
  * Copyright (C) 2026 Andreas Walder
+ * 2026-12-27: bounded validated-certificate cache.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 namespace Patami\IPS\Services\Alexa\Skills\Custom;
@@ -28,7 +29,7 @@ final class AudioRequestVerifier
         return $time !== false && abs($now - $time) <= 150;
     }
 
-    public static function Verify($body, array $data, array $headers, $caFile = '')
+    public static function Verify($body, array $data, array $headers, $caFile = '', array $cache = array())
     {
         if (!self::FreshTimestamp($data['request']['timestamp'] ?? null, time())) {
             throw new AudioVerificationException('timestamp_invalid');
@@ -47,6 +48,21 @@ final class AudioRequestVerifier
         }
         if ($caFile !== '' && !is_readable($caFile)) {
             throw new AudioVerificationException('configured_ca_file_unreadable');
+        }
+
+        // Cache only certificates previously checked against the local CA store. Re-check
+        // trust, validity, SAN and the exact body's SHA-256 signature on every request.
+        if (($cache['url'] ?? null) === $url && is_string($cache['pem'] ?? null)
+            && strlen($cache['pem']) <= 64 * 1024
+            && is_int($cache['until'] ?? null) && $cache['until'] > time()
+            && $cache['until'] <= time() + 10 * 60) {
+            try {
+                self::VerifyCertificateAndSignature($body,$decoded,$cache['pem'],$caFile);
+                return $cache;
+            } catch (AudioVerificationException $e) {
+                // A signing certificate may rotate without changing its URL.
+                // Re-download once, using the same strict TLS and chain validation.
+            }
         }
 
         // Do not download arbitrary URLs, follow redirects or accept untrusted TLS.
@@ -71,7 +87,7 @@ final class AudioRequestVerifier
             $options[CURLOPT_CAINFO] = $caFile;
         }
         try {
-            curl_setopt_array($ch, $options);
+            if (!curl_setopt_array($ch, $options)) throw new AudioVerificationException('certificate_download_failed');
             $ok = curl_exec($ch);
             $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         } finally {
@@ -81,6 +97,7 @@ final class AudioRequestVerifier
             throw new AudioVerificationException('certificate_download_failed');
         }
         self::VerifyCertificateAndSignature($body, $decoded, $pem, $caFile);
+        return array('url'=>$url,'pem'=>$pem,'until'=>time()+10*60);
     }
 
     /** Separate pure certificate/signature stage for offline testing with a local test CA. */

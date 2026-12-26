@@ -127,6 +127,14 @@ abstract class Intent implements IntentInterface, DebugInterface
         $this->Debug('Executing Intent', sprintf('%s (%s)', $this->GetName(), get_called_class()));
         $this->Debug('Intent Type', $this->GetType());
 
+        try {
+            if (method_exists($this->debugTarget, 'RecordGatewayRoute')) {
+                $this->debugTarget->RecordGatewayRoute(
+                    $this instanceof InstanceIntent ? 'InstanceIntent' : 'ModuleIntent',
+                    $this->GetName(), $this instanceof InstanceIntent ? $this->GetInstanceId() : 0);
+            }
+        } catch (\Throwable $ignored) {}
+
         // Throw an exception if the intent is not enabled
         if (! $this->IsEnabled()) {
             $this->debugTarget = $this->container;

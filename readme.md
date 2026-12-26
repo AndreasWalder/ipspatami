@@ -61,3 +61,58 @@ Amazon-Dokumentation:
 [AudioPlayer](https://developer.amazon.com/en-US/docs/alexa/custom-skills/audioplayer-interface-reference.html),
 [PlaybackController](https://developer.amazon.com/en-US/docs/alexa/custom-skills/playback-controller-interface-reference.html),
 [HTTPS Request Verification](https://developer.amazon.com/en-US/docs/alexa/custom-skills/host-a-custom-skill-as-a-web-service.html).
+
+### Version 3.6, Build 1 — 27.12.2026
+
+Ergänzungen für bestehende Custom Skills. GUIDs, Verbindungen und bestehende
+Intent-Konfigurationen werden nicht geändert. Die bisherigen Routen bleiben
+standardmäßig aktiv.
+
+* **Alexa – Diagnose / Intent-Zuordnung:** Liste der Intent-Instanzen dieses
+  WebHooks samt Action-Skript-ID, Status und fehlenden Standard-Audio-Intents.
+  JSON-Export der letzten 60 Anfragen (Typ, Intent, vorhandener Audio-Token,
+  Schnittstellen, Signaturstatus, tatsächlich ausgeführte Route, Direktiventypen,
+  Dauer und Fehlerklasse). Keine gesprochenen Texte, Stream-URLs, Token oder
+  Amazon-IDs. Bei gleichzeitigem Zugriff kann ein Diagnoseeintrag ausfallen.
+* **Audio-Sprach-Fallback** (standardmäßig aus): Nur fehlende, signaturgeprüfte
+  Standard-Audio-Steuerbefehle mit Audio-Token und Geräte-ID werden an den
+  ausdrücklich ausgewählten Audio-Ereignis-Intent desselben WebHooks weitergeleitet.
+  Vorhandene Instanzen und integrierte Handler haben Vorrang. Stop, Cancel und
+  Repeat werden nicht umgeleitet. Das Action-Skript muss Tokenbesitz und
+  Musiksteuerung selbst prüfen. Es werden keine Intents angelegt und keine
+  Sprachmodelle in Amazon geändert.
+* **APL-UserEvent-Intent** (standardmäßig 0): Optional einen ausdrücklich
+  ausgewählten Intent dieses WebHooks für signierte APL-Touch-Ereignisse nutzen.
+  Bei Handlerfehlern nicht erneut ausführen. Die bisherige APL-Fallback-Logik
+  bleibt bei 0 unverändert.
+* **Signaturprüfung normaler Anfragen:** Kompatibel (0, Standard), Beobachten (1),
+  Erzwingen (2). Beobachten protokolliert Fehler, ohne den bisherigen Skill
+  zu blockieren. Erzwingen erst aktivieren, wenn die realen Anfragen verifiziert
+  werden. Audio-Callbacks und neue explizite Routen benötigen immer eine
+  erfolgreiche Signaturprüfung. Ein kurzlebiger öffentlicher Zertifikatcache
+  spart Downloads; Signatur, Zertifikatskette und Ablauf werden weiter geprüft.
+* **Debugschutz** (Standard an): Der WebHook fasst Roh-Requests/-Responses
+  strukturell zusammen und blendet bekannte sensible Debugfelder aus. Eigene
+  Action-Skripte, andere Module und ältere Debugpuffer bleiben davon unberührt.
+  Raw-Debug nur für gezielte lokale Fehlersuche kurzzeitig aktivieren.
+* SDK-Getter für Request-Daten, Kontext, unterstützte Schnittstellen, AudioPlayer,
+  APL, Intent-Name und Zeitstempel. Zusätzliche optionale Response-Helfer für
+  ExecuteCommands, Play, Stop, ClearQueue; keine Änderung an AddDirective.
+* PHP-Skript-Interpolation modernisiert, Ausgabepuffer bei Parse-Fehlern
+  geschlossen. Sessionlose signierte System-Fehlermeldungen lösen keine
+  Aktionen aus. Bestehende Fehlermeldungen werden im Diagnoseexport erfasst.
+
+**Empfohlener Test:** Aktualisieren, Haussteuerung starten, vorhandene Seiten und
+Musik testen. Im WebHook die Diagnose aktualisieren, anschließend beim laufenden
+Titel „Alexa, nächstes Lied“ sagen sowie die Weiter-Taste betätigen. Der Export
+unterscheidet Voice-Intent, PlaybackController und AudioPlayer. Bei einem
+fehlenden Audio-Intent kann der optionale Fallback aktiviert werden. In
+Beobachten testen, bevor die Signaturprüfung für alle Anfragen erzwungen wird.
+Für ein separates APL-Ziel zunächst 0 belassen.
+
+**Grenzen:** Tests mit PHP 8.3/8.4 und simuliertem Symcon-Runtime-Übergang ersetzen
+keinen Test mit echten Echo-Geräten. Das Framework enthält weitere ältere Module
+und Legacy-Logik (z. B. globaler Repeat-Puffer und APL-Fallback). Diese werden
+bewusst nicht pauschal umgebaut. Native AudioPlayer-Sitzungen können nicht
+durch Änderungen an Patami dauerhaft zusammen mit einer Custom-Skill-APL-Ansicht
+offen gehalten werden.

@@ -356,6 +356,75 @@ class Response implements ResponseInterface, \JsonSerializable
         return $this;
     }
 
+    /** Read-only snapshot of directives added so far. */
+    public function GetDirectives()
+    {
+        return $this->directives;
+    }
+
+    public function HasDirective($type)
+    {
+        foreach ($this->directives as $directive) {
+            if (($directive['type'] ?? null) === $type) return true;
+        }
+        return false;
+    }
+
+    /** Execute commands on the currently rendered APL token. */
+    public function AddAPLExecuteCommands(array $commands, $token)
+    {
+        if (!is_string($token) || $token === '' || !$commands
+            || array_values($commands) !== $commands) {
+            throw new \InvalidArgumentException('APL token and command list required');
+        }
+        return $this->AddDirective(array('type'=>'Alexa.Presentation.APL.ExecuteCommands',
+            'token'=>$token, 'commands'=>$commands));
+    }
+
+    public function AddAudioPlayerStop()
+    {
+        return $this->AddDirective(array('type'=>'AudioPlayer.Stop'));
+    }
+
+    public function AddAudioPlayerClearQueue($clearBehavior = 'CLEAR_ALL')
+    {
+        if (!in_array($clearBehavior, array('CLEAR_ALL','CLEAR_ENQUEUED'), true)) {
+            throw new \InvalidArgumentException('Invalid AudioPlayer clear behavior');
+        }
+        return $this->AddDirective(array('type'=>'AudioPlayer.ClearQueue','clearBehavior'=>$clearBehavior));
+    }
+
+    /**
+     * Assemble a stream directive for an authorized HTTPS URL. Does not fetch any media.
+     * The caller remains responsible for authorization, token ownership and metadata validity.
+     */
+    public function AddAudioPlayerPlay($url, $token, $playBehavior = 'REPLACE_ALL',
+        $offset = 0, $expectedPreviousToken = null, array $metadata = array())
+    {
+        $parts = is_string($url) ? parse_url($url) : false;
+        if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || isset($parts['fragment']) || ($parts['port'] ?? 443) !== 443
+            || preg_match('/[\x00-\x20\x7f]/', $url)
+            || !is_string($token) || $token === '' || strlen($token) > 1024
+            || !is_int($offset) || $offset < 0
+            || !in_array($playBehavior, array('REPLACE_ALL','ENQUEUE','REPLACE_ENQUEUED'), true)) {
+            throw new \InvalidArgumentException('Invalid AudioPlayer stream parameters');
+        }
+        $stream = array('url'=>$url,'token'=>$token,'offsetInMilliseconds'=>$offset);
+        if ($playBehavior === 'ENQUEUE') {
+            if (!is_string($expectedPreviousToken) || $expectedPreviousToken === ''
+                || strlen($expectedPreviousToken) > 1024) {
+                throw new \InvalidArgumentException('ENQUEUE requires previous token');
+            }
+            $stream['expectedPreviousToken'] = $expectedPreviousToken;
+        }
+        $item = array('stream'=>$stream);
+        if ($metadata) $item['metadata'] = $metadata;
+        return $this->AddDirective(array('type'=>'AudioPlayer.Play',
+            'playBehavior'=>$playBehavior,'audioItem'=>$item));
+    }
+
     /**
      * Clears all directives.
      * @return $this Fluent interface.

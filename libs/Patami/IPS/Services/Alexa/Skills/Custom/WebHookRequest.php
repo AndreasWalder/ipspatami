@@ -119,6 +119,9 @@ class WebHookRequest extends Request
         $intent = InstanceIntent::CreateByInstanceId($this->io, $id);
         $this->intentStack[] = $intent->GetName();
         $this->Debug('Audio callback', $this->GetRequestType());
+        if (method_exists($this->io, 'RecordGatewayRoute')) {
+            $this->io->RecordGatewayRoute('audio_event', $intent->GetName(), $id);
+        }
         return Response::WithAudioEventContext(function () use ($intent) {
             $response = $intent->Execute($this);
             if ($response === null) {
@@ -225,11 +228,38 @@ class WebHookRequest extends Request
             // Push the intent name to the stack
             $this->intentStack[] = $intent->GetName();
         } catch (IntentNotFoundException $e) {
-            // Fall back to module intents
+            // Preserve explicit instance and built-in handlers. Only a missing,
+            // verified, top-level audio control can use the configured audio intent.
+            if (!$this->intentStack && method_exists($this->io, 'MayUseAudioVoiceFallback')
+                && $this->io->MayUseAudioVoiceFallback($this->data, $intentName)) {
+                try {
+                    $builtIn = ModuleIntent::CreateByName($this->io, $intentName);
+                } catch (IntentNotFoundException $missing) {
+                    $target = InstanceIntent::CreateByInstanceId($this->io, $this->io->GetAudioEventIntentId());
+                    $this->intentStack[] = $intentName;
+                    $this->io->RecordGatewayRoute('audio_fallback', $intentName, $target->GetInstanceId());
+                    return $target->Execute($this);
+                }
+                $this->intentStack[] = $builtIn->GetName();
+                return $builtIn->Execute($this);
+            }
             return parent::ProcessIntentRequest($intentName);
         }
 
         // Execute the intent
+        return $intent->Execute($this);
+    }
+
+    /** Opt-in APL dispatch: only one configured handler, never retry an action. */
+    protected function ProcessConfiguredAPLEvent()
+    {
+        if (!$this->io->IsGatewaySignatureVerified()) {
+            throw new \RuntimeException('APL request not verified');
+        }
+        $id = $this->io->GetAPLEventIntentId();
+        $intent = InstanceIntent::CreateByInstanceId($this->io, $id);
+        $this->intentStack[] = $intent->GetName();
+        $this->io->RecordGatewayRoute('apl_explicit', $intent->GetName(), $id);
         return $intent->Execute($this);
     }
 

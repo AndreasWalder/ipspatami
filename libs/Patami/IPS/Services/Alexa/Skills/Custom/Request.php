@@ -208,6 +208,53 @@ abstract class Request extends BaseRequest
     /** @var array APL UserEvent arguments (from request.arguments) */
     protected $aplArguments = [];
 
+    /** Decoded, normalized request. Contains sensitive data: do not log it verbatim. */
+    public function GetRequestData()
+    {
+        return $this->data;
+    }
+
+    public function GetContext()
+    {
+        $context = $this->data['context'] ?? array();
+        return is_array($context) ? $context : array();
+    }
+
+    public function GetSupportedInterfaces()
+    {
+        $interfaces = $this->data['context']['System']['device']['supportedInterfaces'] ?? array();
+        return is_array($interfaces) ? $interfaces : array();
+    }
+
+    public function SupportsInterface($name)
+    {
+        return is_string($name) && array_key_exists($name, $this->GetSupportedInterfaces());
+    }
+
+    public function GetAudioPlayerContext()
+    {
+        $context = $this->data['context']['AudioPlayer'] ?? array();
+        return is_array($context) ? $context : array();
+    }
+
+    public function GetAPLContext()
+    {
+        $context = $this->data['context']['Alexa.Presentation.APL'] ?? array();
+        return is_array($context) ? $context : array();
+    }
+
+    public function GetRequestedIntentName()
+    {
+        $name = $this->data['request']['intent']['name'] ?? null;
+        return is_string($name) ? $name : null;
+    }
+
+    public function GetRequestTimestamp()
+    {
+        $timestamp = $this->data['request']['timestamp'] ?? null;
+        return is_string($timestamp) ? $timestamp : null;
+    }
+
     public function GetAplArguments()
     {
         return is_array($this->aplArguments) ? $this->aplArguments : [];
@@ -947,6 +994,17 @@ abstract class Request extends BaseRequest
                     $this->attributes->Set('APL_ARGS', $args);
                 }
 
+                if (method_exists($this, 'ProcessConfiguredAPLEvent')
+                    && method_exists($this->io, 'GetAPLEventIntentId')
+                    && $this->io->GetAPLEventIntentId() > 0) {
+                    $this->isProcessing = true;
+                    try {
+                        return $this->ProcessConfiguredAPLEvent();
+                    } finally {
+                        $this->isProcessing = false;
+                    }
+                }
+
                 $intentCandidate = (isset($args[0]) && is_string($args[0]) && $args[0] !== '') ? $args[0] : null;
 
                 try {
@@ -994,12 +1052,7 @@ abstract class Request extends BaseRequest
                 $this->Debug('SYSTEM.ExceptionEncountered:error', json_encode(@$this->data['request']['error']));
                 $this->Debug('SYSTEM.ExceptionEncountered:cause', json_encode(@$this->data['request']['cause']));
 
-                $resp = Response::Create();
-                $resp->AddPlainText('OK');
-                if (method_exists($resp, 'SetShouldEndSession')) {
-                    $resp->SetShouldEndSession(false);
-                }
-                return $resp;
+                return Response::Create()->AsAudioEventResponse();
             }
 
             // ----------------- ab hier normaler Flow -----------------
