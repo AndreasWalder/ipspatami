@@ -8,6 +8,7 @@
  *
  * @author Florian Wiethoff <florian.wiethoff@patami.com>
  * @copyright 2017 Florian Wiethoff
+ * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks.
  *
  * @license GPL
  * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -301,7 +302,9 @@ trait IOModuleTrait
     protected function SendResponse(ResponseInterface $response)
     {
         // Remember the response
-        $this->SetLastResponse($response);
+        if (!$response instanceof Response || !$response->IsAudioEventResponse()) {
+            $this->SetLastResponse($response);
+        }
 
         // Call the parent method
         /** @noinspection PhpUndefinedClassInspection */

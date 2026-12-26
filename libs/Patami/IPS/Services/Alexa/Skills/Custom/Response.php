@@ -8,6 +8,7 @@
  *
  * @author Florian Wiethoff <florian.wiethoff@patami.com>
  * @copyright 2017 Florian Wiethoff
+ * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks.
  *
  * @license GPL
  * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -46,8 +47,38 @@ use Patami\IPS\Services\Alexa\Skills\Custom\Exceptions\SpeechOutputTextTooLongEx
  *
  * @package IPSPATAMI
  */
-class Response implements ResponseInterface
+class Response implements ResponseInterface, \JsonSerializable
 {
+
+    /** Mark responses created during a sessionless callback, even before SetRequest(). */
+    private static $audioEventDepth = 0;
+    private $audioEventResponse = false;
+
+    public static function WithAudioEventContext(callable $callback)
+    {
+        ++self::$audioEventDepth;
+        try {
+            return $callback();
+        } finally {
+            --self::$audioEventDepth;
+        }
+    }
+
+    public function AsAudioEventResponse()
+    {
+        $this->audioEventResponse = true;
+        return $this;
+    }
+
+    public function IsAudioEventResponse()
+    {
+        return $this->audioEventResponse;
+    }
+
+    public function jsonSerialize(): array
+    {
+        return $this->GetData();
+    }
 
     /** @var SpeechOutput Object for the speech output. */
     protected $speechOutput = null;
@@ -88,6 +119,9 @@ class Response implements ResponseInterface
         // Create the object
         /** @var Response $response */
         $response = new $className();
+        if (self::$audioEventDepth > 0) {
+            $response->AsAudioEventResponse();
+        }
 
         // Return the object
         return $response;
@@ -476,6 +510,9 @@ class Response implements ResponseInterface
     public function SetRequest(Request $request)
     {
         $this->request = $request;
+        if ($request->IsAudioEvent()) {
+            $this->AsAudioEventResponse();
+        }
     }
 
     /**
@@ -488,6 +525,18 @@ class Response implements ResponseInterface
      */
     public function GetData()
     {
+        if ($this->IsAudioEventResponse()) {
+            $directives = array();
+            foreach ($this->directives as $directive) {
+                if (in_array($directive['type'] ?? null,
+                    array('AudioPlayer.Play', 'AudioPlayer.Stop', 'AudioPlayer.ClearQueue'), true)) {
+                    $directives[] = $directive;
+                }
+            }
+            return array('version' => '1.0', 'response' => $directives
+                ? array('directives' => $directives) : new \stdClass());
+        }
+
         // Initialize the data structure
         $data = array();
 

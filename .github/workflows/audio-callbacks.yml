@@ -1,0 +1,24 @@
+name: Patami audio callback checks
+on:
+  push:
+    branches: [main, 'codex/patami-audio-checks']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  audio-callbacks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, curl
+      - name: Syntax check changed SDK classes
+        run: |
+          for f in Request WebHookRequest Response IOModuleTrait WebHookIOModule AudioRequestVerifier; do
+            php -l "libs/Patami/IPS/Services/Alexa/Skills/Custom/$f.php" || exit 1
+          done
+          php -l tests/audio-callbacks.php
+      - name: Audio callback regression tests
+        run: php tests/audio-callbacks.php

@@ -8,6 +8,7 @@
  *
  * @author Florian Wiethoff <florian.wiethoff@patami.com>
  * @copyright 2017 Florian Wiethoff
+ * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks.
  *
  * @license GPL
  * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -47,7 +48,9 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
 {
 
     // Include the common code for Custom skills
-    use IOModuleTrait;
+    use IOModuleTrait {
+        ProcessRequest as private ProcessStandardRequest;
+    }
 
     /** IPS status code used to indicate that the format of the Application ID is invalid. */
     const STATUS_ERROR_APPLICATION_ID_INVALID = 301;
@@ -77,6 +80,8 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $this->RegisterPropertyString('UserID', '');
         /** @noinspection PhpUndefinedMethodInspection */
         $this->RegisterPropertyInteger('LaunchIntentID', 0);
+        $this->RegisterPropertyInteger('AudioEventIntentID', 0);
+        $this->RegisterPropertyString('AudioEventCAFile', '');
     }
 
     /**
@@ -90,6 +95,13 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         // Get the configuration form specified by the build-in intent classes and the base WebHookIOModule class
         $data = $this->GetCustomSkillConfigurationFormData();
+
+        $data['elements'][] = array('type' => 'ExpansionPanel',
+            'caption' => 'Alexa AudioPlayer / PlaybackController', 'items' => array(
+                array('type' => 'Label', 'label' => 'Optional: Audio-Ereignisse an einen Intent dieses WebHooks weiterleiten. Skill-ID, Benutzer-ID und Amazon-Signatur werden geprüft.'),
+                array('type' => 'SelectInstance', 'name' => 'AudioEventIntentID', 'caption' => 'Audio-Ereignis-Intent (0 = deaktiviert)'),
+                array('type' => 'ValidationTextBox', 'name' => 'AudioEventCAFile', 'caption' => 'CA-Zertifikatdatei auf dem Symcon-Server (optional)')
+            ));
 
         // Add the configuration field to select the LaunchRequest intent instance if it should be displayed
         if ($this->IsLaunchIntentIdPropertyVisible()) {
@@ -250,6 +262,52 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         parent::Configure();
     }
 
+    public function GetAudioEventIntentId()
+    {
+        return (int)$this->ReadPropertyInteger('AudioEventIntentID');
+    }
+
+    /** Route and authenticate audio separately; existing skills use the original path. */
+    protected function ProcessRequest($text)
+    {
+        $data = json_decode($text, true);
+        $type = $data['request']['type'] ?? null;
+        if (!WebHookRequest::IsAudioEventType($type)) {
+            return $this->ProcessStandardRequest($text);
+        }
+
+        $empty = Response::Create()->AsAudioEventResponse();
+        if (!$this->GetAudioEventIntentId()) {
+            $this->Debug('Audio callback', 'disabled (select audio event intent)');
+            return $empty;
+        }
+
+        try {
+            // Reject wrong identities before making an outbound certificate request.
+            $app = $data['context']['System']['application']['applicationId'] ?? null;
+            $user = $data['context']['System']['user']['userId'] ?? null;
+            if (!is_string($app) || !is_string($user) || $app === '' || $user === ''
+                || $app !== $this->GetAllowedApplicationId() || $user !== $this->GetAllowedUserId()) {
+                throw new \RuntimeException('identity_mismatch');
+            }
+            AudioRequestVerifier::Verify($text, $data, $_SERVER,
+                $this->ReadPropertyString('AudioEventCAFile'));
+        } catch (\Throwable $e) {
+            $this->Debug('Audio callback rejected', $e instanceof AudioVerificationException
+                ? $e->getMessage() : 'identity_or_verification_error');
+            http_response_code(400);
+            return $empty;
+        }
+        try {
+            $className = $this->GetRequestClassName();
+            return $className::CreateFromText($this, $text, $this->GetLocale())->Process();
+        } catch (\Throwable $e) {
+            $this->Debug('Audio callback dispatch failed', get_class($e));
+            http_response_code(400);
+            return $empty;
+        }
+    }
+
     /**
      * Returns the FQCN of the WebHookRequest class.
      * The WebHook I/O requires a specialized Request class which is used to authenticate the user using the user ID.
@@ -293,3 +351,4 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     }
 
 }
+

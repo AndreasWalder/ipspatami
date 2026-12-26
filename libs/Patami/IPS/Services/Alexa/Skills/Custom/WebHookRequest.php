@@ -8,6 +8,7 @@
  *
  * @author Florian Wiethoff <florian.wiethoff@patami.com>
  * @copyright 2017 Florian Wiethoff
+ * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks.
  *
  * @license GPL
  * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -55,6 +56,81 @@ use Patami\IPS\Services\Alexa\Skills\Custom\Exceptions\IntentNotFoundException;
 class WebHookRequest extends Request
 {
 
+    /** Exact allowlist; never accept an arbitrary AudioPlayer.* or PlaybackController.* name. */
+    const AUDIO_EVENT_TYPES = array(
+        'AudioPlayer.PlaybackStarted',
+        'AudioPlayer.PlaybackNearlyFinished',
+        'AudioPlayer.PlaybackFinished',
+        'AudioPlayer.PlaybackStopped',
+        'AudioPlayer.PlaybackFailed',
+        'PlaybackController.NextCommandIssued',
+        'PlaybackController.PreviousCommandIssued',
+        'PlaybackController.PauseCommandIssued',
+        'PlaybackController.PlayCommandIssued'
+    );
+
+    public static function IsAudioEventType($type)
+    {
+        return in_array($type, self::AUDIO_EVENT_TYPES, true);
+    }
+
+    public function IsAudioEvent()
+    {
+        return self::IsAudioEventType($this->data['request']['type'] ?? null);
+    }
+
+    protected function ValidateSessionId()
+    {
+        if (!$this->IsAudioEvent() || isset($this->data['session']['sessionId'])) {
+            parent::ValidateSessionId();
+        } else {
+            $this->sessionId = null;
+        }
+    }
+
+    protected function ValidateApplicationId()
+    {
+        if (!$this->IsAudioEvent()) {
+            parent::ValidateApplicationId();
+            return;
+        }
+        $this->ValidateAudioIdentity('application', 'applicationId',
+            $this->io->GetAllowedApplicationId(), ApplicationIdNotAllowedException::class);
+    }
+
+    private function ValidateAudioIdentity($key, $field, $expected, $exception)
+    {
+        $contextId = $this->data['context']['System'][$key][$field] ?? null;
+        $sessionId = $this->data['session'][$key][$field] ?? null;
+        if (!is_string($expected) || $expected === '' || !is_string($contextId)
+            || !hash_equals($expected, $contextId)
+            || ($sessionId !== null && $sessionId !== $contextId)) {
+            throw new $exception();
+        }
+    }
+
+    protected function ProcessAudioEvent()
+    {
+        // Only the configured intent attached to this very WebHook can receive events.
+        $id = $this->io->GetAudioEventIntentId();
+        if (!$id) {
+            return Response::Create()->AsAudioEventResponse();
+        }
+        $intent = InstanceIntent::CreateByInstanceId($this->io, $id);
+        $this->intentStack[] = $intent->GetName();
+        $this->Debug('Audio callback', $this->GetRequestType());
+        return Response::WithAudioEventContext(function () use ($intent) {
+            $response = $intent->Execute($this);
+            if ($response === null) {
+                $response = Response::Create();
+            }
+            if (!$response instanceof Response) {
+                throw new \UnexpectedValueException('Invalid audio callback response');
+            }
+            return $response->AsAudioEventResponse();
+        });
+    }
+
     /** @var WebHookIOModule WebHook I/O module object processing the request. */
     protected $io;
 
@@ -72,8 +148,14 @@ class WebHookRequest extends Request
     protected function Validate()
     {
         parent::Validate();
-
         $this->ValidateUserId();
+        if ($this->IsAudioEvent()) {
+            $device = $this->data['context']['System']['device']['deviceId'] ?? null;
+            if (!is_string($device) || $device === '' || $device === 'deviceId'
+                || strlen($device) > 2048) {
+                throw new \UnexpectedValueException('Invalid audio callback device');
+            }
+        }
     }
 
     /**
@@ -83,6 +165,11 @@ class WebHookRequest extends Request
      */
     protected function ValidateUserId()
     {
+        if ($this->IsAudioEvent()) {
+            $this->ValidateAudioIdentity('user', 'userId',
+                $this->io->GetAllowedUserId(), UserIdNotAllowedException::class);
+            return;
+        }
         // Validate User ID
         $id = @$this->data['session']['user']['userId'];
         $this->Debug('User ID Validation', $id);
@@ -147,3 +234,4 @@ class WebHookRequest extends Request
     }
 
 }
+

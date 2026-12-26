@@ -9,6 +9,7 @@
  *
  * @author Florian Wiethoff <florian.wiethoff@patami.com>
  * @copyright 2017 Florian Wiethoff
+ * Changes 2026-12-27: Andreas Walder — sessionless Alexa audio callbacks.
  *
  * @license GPL
  * This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
@@ -429,6 +430,12 @@ abstract class Request extends BaseRequest
         return $this->requestType;
     }
 
+    /** Audio events are opt-in for the WebHook request implementation only. */
+    public function IsAudioEvent()
+    {
+        return false;
+    }
+
     /**
      * Checks if the request is a LaunchRequest.
      * @return bool True if the request is a LaunchRequest.
@@ -790,7 +797,7 @@ abstract class Request extends BaseRequest
         $requestType = @$this->data['request']['type'];
         $this->Debug('Request Type Validation', $requestType);
 
-        if (!in_array($requestType, $validRequestTypes)) {
+        if (!in_array($requestType, $validRequestTypes, true) && !$this->IsAudioEvent()) {
             throw new RequestTypeNotSupportedException();
         }
         $this->requestType = $requestType;
@@ -912,6 +919,15 @@ abstract class Request extends BaseRequest
             // --- Validieren & Grunddaten laden ---
             $this->Debug('LOADED FILE', __FILE__);
             $this->Validate();
+            if ($this->IsAudioEvent()) {
+                // No session, slot, voice-intent or APL dispatch for background callbacks.
+                $this->isProcessing = true;
+                try {
+                    return $this->ProcessAudioEvent();
+                } finally {
+                    $this->isProcessing = false;
+                }
+            }
             $this->LoadSlots();
             $this->LoadSessionAttributes();
             $this->LoadCallbackIntent();
@@ -1157,3 +1173,4 @@ abstract class Request extends BaseRequest
     }
 
 }
+
