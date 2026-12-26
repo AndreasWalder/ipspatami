@@ -28,7 +28,7 @@ namespace Patami\IPS\IO {
         public function SetBuffer($n,$v) { $this->buffers[$n]=$v; }
         public function UpdateFormField($n,$f,$v) { $this->fields[$n][$f]=$v; }
         protected function GetConfigurationFormData() { return ['elements'=>[],'actions'=>[],'status'=>[]]; }
-        public function Configure() {}
+        protected function Configure() {}
     }
 }
 namespace Patami\IPS\I18N {
