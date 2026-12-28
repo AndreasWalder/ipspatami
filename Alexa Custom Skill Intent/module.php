@@ -672,14 +672,17 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
 
     /**
      * Returns the value of an intent configuration property.
-     * @param ModuleIntent $intent Module intent object.
+     * @param string $intentClass Fully qualified configured intent class name.
      * @param string $name Name of the configuration property.
      * @return mixed Value of the configuration property.
      */
-    public function ReadIntentProperty(ModuleIntent $intent, string $name)
+    public function ReadIntentProperty(string $intentClass, string $name)
     {
-        // Get the property name
-        $propertyName = $this->GetTranslatedPropertyName(get_class($intent), $name);
+        // Only locally configured intent classes can address their existing property namespace.
+        $intentClass=ltrim($intentClass,'\\');
+        $classes=array_map(static fn($class)=>ltrim($class,'\\'),$this->GetIntentClassNames());
+        if (!in_array($intentClass,$classes,true)) throw new \InvalidArgumentException('Unknown configured intent class');
+        $propertyName = $this->GetTranslatedPropertyName($intentClass, $name);
 
         // Return the property value
         /** @noinspection PhpUndefinedFieldInspection */
@@ -704,6 +707,12 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
 
         // Execute the intent
         return $intent->Execute($request);
+    }
+
+    /** Passive check that a scalar call reaches the same request-local PHP registry. No action dispatch. */
+    public function TestLocalBridge(string $ticket): bool
+    {
+        return \Patami\IPS\Services\Alexa\Skills\Custom\IntentBridgeProbe::Consume($ticket,(int)$this->InstanceID);
     }
 
     protected function GetNewIssueUrl()

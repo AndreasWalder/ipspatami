@@ -88,7 +88,7 @@ namespace {
         public function GetLaunchIntentId() { return 42; }
         public function GetLaunchIntentClassName() { return null; }
         public function GetIntentClassNames() { return []; }
-        public function ReadIntentProperty(SDK\ModuleIntent $intent, $name) { return null; }
+        public function ReadIntentProperty(string $intentClass, string $name) { $GLOBALS['lastPropertyRead']=[$intentClass,$name]; return null; }
         public function Debug($tag, $message, array $data = null) {}
     }
     class GatewayIO extends SDK\WebHookIOModule {
@@ -104,6 +104,10 @@ namespace {
     }
     function ACSIntent_GetParentId($id) { return in_array($id,[42,44],true) ? 7 : 99; }
     function ACSIntent_GetIntentName($id) { return $id===44 ? 'AMAZON.NextIntent' : 'GetHaus'; }
+    function ACSIntent_TestLocalBridge($id,string $ticket): bool {
+        if (!empty($GLOBALS['simulateSeparateRuntime'])) return false;
+        return SDK\IntentBridgeProbe::Consume($ticket,(int)$id);
+    }
     $calls = 0;
     $returnDirective = false;
     $directive = ['type'=>'AudioPlayer.Play','playBehavior'=>'ENQUEUE',
@@ -142,6 +146,9 @@ namespace {
         check($caught,$name);
     }
     $io=new FakeIO();
+    $sampleIntent=SDK\Intents\Amazon\CancelIntent::Create($io);
+    $sampleIntent->ReadProperty('Enabled');
+    check($GLOBALS['lastPropertyRead']===[get_class($sampleIntent),'Enabled'],'property read uses actual intent class name instead of PHP object');
     $base=['version'=>'1.0','context'=>['System'=>[
         'application'=>['applicationId'=>'test-app'],'user'=>['userId'=>'test-user'],
         'device'=>['deviceId'=>'amzn1.ask.device.'.str_repeat('A',156)]]],
@@ -193,6 +200,19 @@ namespace {
     $gateway->properties['UserID']='test-user';
     $gateway->properties['LaunchIntentID']=42;
     $gateway->properties['AudioEventIntentID']=42;
+    $beforeProbe=$calls;
+    $probe=json_decode($gateway->TestIntentBridge(),true);
+    check($probe['result']==='shared_runtime'&&$probe['deviceActions']===0&&$calls===$beforeProbe,'probe does not dispatch an action');
+    $GLOBALS['simulateSeparateRuntime']=true;
+    check(json_decode($gateway->TestIntentBridge(),true)['result']==='not_shared'&&$calls===$beforeProbe,'separate runtime detected without action');
+    $GLOBALS['simulateSeparateRuntime']=false;
+    $gateway->properties['WidgetEventIntentID']=43;
+    check(json_decode($gateway->TestIntentBridge(),true)['result']==='no_valid_intent'&&$calls===$beforeProbe,'foreign intent cannot be probed');
+    $gateway->properties['WidgetEventIntentID']=0;
+    $ticket=SDK\IntentBridgeProbe::Begin(42);
+    check(!SDK\IntentBridgeProbe::Consume($ticket,43)&&SDK\IntentBridgeProbe::Consume($ticket,42)&&!SDK\IntentBridgeProbe::Consume($ticket,42),'probe target-bound and single-use');
+    SDK\IntentBridgeProbe::Close($ticket);
+    check(!SDK\IntentBridgeProbe::Consume('invalid',42),'malformed probe refused');
     $old=$calls;
     $r=$gateway->Dispatch($bad);
     check($calls===$old+1 && $r->HasDirective('Alexa.Presentation.APL.RenderDocument'),'gateway legacy intent');
@@ -250,7 +270,7 @@ namespace {
     $gateway->properties['ProtectGatewayDebug']=true;
     $gateway->DispatchHTTP();
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'enabled live debug protection retained');
-    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===3,'hotfix build visible in diagnosis');
+    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===4,'hotfix build visible in diagnosis');
     $info=SDK\GatewayDiagnostics::RequestInfo($bad);
     check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
     check(!str_contains(json_encode($info),'test-token'),'no request tokens');

@@ -166,7 +166,7 @@ class ModuleIntent extends Intent
      */
     public function ReadProperty($name)
     {
-        return $this->container->ReadIntentProperty($this, $name);
+        return $this->container->ReadIntentProperty(get_class($this), $name);
     }
 
     /**

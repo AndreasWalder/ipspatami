@@ -127,6 +127,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $data['actions'][]=array('type'=>'ExpansionPanel','caption'=>'Alexa – Diagnose / Intent-Zuordnung',
             'items'=>array(
                 array('type'=>'Button','caption'=>'Diagnose aktualisieren','onClick'=>'ACSWebHook_RefreshGatewayDiagnostics($id);'),
+                array('type'=>'Button','caption'=>'Objektübergabe passiv prüfen','onClick'=>'ACSWebHook_TestIntentBridge($id);'),
                 array('type'=>'List','name'=>'GatewayIntentRows','caption'=>'Intent-Zuordnung (nur lesend)',
                     'rowCount'=>12,'add'=>false,'delete'=>false,'loadValuesFromConfiguration'=>false,
                     'columns'=>array(
@@ -342,7 +343,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         }
     }
 
-    public function RecordGatewayError(\Throwable $error)
+    protected function RecordGatewayError(\Throwable $error)
     {
         if (is_array($this->gatewayTrace)) {
             $this->gatewayTrace['error']=is_object($error)?get_class($error):'handler_error';
@@ -465,7 +466,8 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         return json_encode(array(
             'version'=>'3.7',
-            'build'=>3,
+            'build'=>4,
+            'intentBridgeProbe'=>json_decode((string)$this->GetBuffer('IntentBridgeProbe'),true)?:array('result'=>'not_tested'),
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),
             'protectDebug'=>$this->ReadPropertyBoolean('ProtectGatewayDebug'),
@@ -487,6 +489,36 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $data=json_decode($json,true);
         $this->UpdateFormField('GatewayDiagnosticJson','value',$json);
         $this->UpdateFormField('GatewayIntentRows','values',json_encode($data['intents']??array()));
+        return $json;
+    }
+
+    /** Probe only the configured local intent; never invoke Execute or an action script. */
+    public function TestIntentBridge(): string
+    {
+        $id=$this->GetWidgetEventIntentId()?:($this->GetAudioEventIntentId()?:($this->GetAPLEventIntentId()?:$this->GetLaunchIntentId()));
+        $result='no_valid_intent';
+        $ticket=null;
+        try {
+            if ($id>0) {
+                $instance=IPS::GetInstance($id);
+                if (($instance['ModuleInfo']['ModuleID']??'')===InstanceIntent::INTENT_MODULE_ID
+                    && (int)($instance['InstanceStatus']??0)===102
+                    && (int)ACSIntent_GetParentId($id)===(int)$this->InstanceID) {
+                    if (!function_exists('ACSIntent_TestLocalBridge')) $result='probe_function_missing';
+                    else {
+                        $ticket=IntentBridgeProbe::Begin($id);
+                        $result=ACSIntent_TestLocalBridge($id,$ticket)===true?'shared_runtime':'not_shared';
+                    }
+                }
+            }
+        } catch (\Throwable $ignored) {
+            $result='probe_error';
+        } finally {
+            if (is_string($ticket)) IntentBridgeProbe::Close($ticket);
+        }
+        $json=json_encode(array('at'=>gmdate('c'),'intent'=>(int)$id,'result'=>$result,'deviceActions'=>0));
+        $this->SetBuffer('IntentBridgeProbe',$json);
+        $this->RefreshGatewayDiagnostics();
         return $json;
     }
 
