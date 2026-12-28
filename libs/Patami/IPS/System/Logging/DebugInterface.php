@@ -46,6 +46,6 @@ interface DebugInterface
      * @see Logger::Log()
      * @see Log::LEVEL_DEBUG
      */
-    public function Debug($tag, $message, array $data = null);
+    public function Debug(string $tag, string $message, array $data = null);
 
 }

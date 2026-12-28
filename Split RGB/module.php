@@ -298,7 +298,7 @@ class PatamiSplitRGB extends Module
                 foreach ($monitoredObjects as $monitoredObject) {
                     $monitoredObjectId = $monitoredObject->GetId();
                     // Log information about the monitored object
-                    $this->Debug($objectId, sprintf(
+                    $this->DebugValue($objectId, sprintf(
                         'Monitored object: %d (%s)',
                         $monitoredObjectId,
                         utf8_decode($monitoredObject->GetLocation())
@@ -309,7 +309,7 @@ class PatamiSplitRGB extends Module
                         $addMessage($messages, $monitoredObjectId, VM_UPDATE);
                     } else {
                         // We don't know how to handle this object
-                        $this->Debug($objectId, sprintf('Cannot monitor %d (not supported)', $monitoredObjectId));
+                        $this->DebugValue($objectId, sprintf('Cannot monitor %d (not supported)', $monitoredObjectId));
                     }
                 }
             }
@@ -345,7 +345,7 @@ class PatamiSplitRGB extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Unregistering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Unregistering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->UnregisterMessage($objectId, $messageId);
@@ -357,7 +357,7 @@ class PatamiSplitRGB extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Registering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Registering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->RegisterMessage($objectId, $messageId);
@@ -404,11 +404,11 @@ class PatamiSplitRGB extends Module
         );
 
         // Log the channel name
-        $this->Debug($objectId, sprintf('%s color channel', ucfirst($name)));
+        $this->DebugValue($objectId, sprintf('%s color channel', ucfirst($name)));
 
         // Check if the object is configured
         if ($objectId == 0) {
-            $this->Debug($objectId, 'No object configured');
+            $this->DebugValue($objectId, 'No object configured');
             throw new ModuleException('', $noObjectError);
         }
 
@@ -420,12 +420,12 @@ class PatamiSplitRGB extends Module
             /** @var Driver $driver */
             $driver = Drivers::AutoDetect($objectId, $interfaceNames);
             // Log information about the object
-            $this->Debug($objectId, sprintf('Name: %s', utf8_decode(IPS::GetLocation($objectId))));
-            $this->Debug($objectId, sprintf('Driver: %s', $driver->GetName()));
+            $this->DebugValue($objectId, sprintf('Name: %s', utf8_decode(IPS::GetLocation($objectId))));
+            $this->DebugValue($objectId, sprintf('Driver: %s', $driver->GetName()));
             // Return the driver
             return $driver;
         } catch (InvalidObjectException $e) {
-            $this->Debug($objectId, 'No matching driver found');
+            $this->DebugValue($objectId, 'No matching driver found');
             throw new ModuleException('', $invalidObjectError);
         }
     }
@@ -509,7 +509,7 @@ class PatamiSplitRGB extends Module
         if ($this->IsValid() && $drivers !== false) {
 
             // Log the action
-            $this->Debug('Set Status', $status);
+            $this->DebugValue('Set Status', $status);
 
             // Set the status
             /** @var SetSwitchInterface $driver */
@@ -550,7 +550,7 @@ class PatamiSplitRGB extends Module
             $channels = $color->GetRGB();
 
             // Log the action
-            $this->Debug('Set Color', $color->GetHex());
+            $this->DebugValue('Set Color', $color->GetHex());
 
             // Set the colors
             /** @var SetDimLevelInterface $driver */
@@ -578,7 +578,7 @@ class PatamiSplitRGB extends Module
                 $this->OnColorAction($value);
                 break;
             default:
-                $this->Debug('Variable Action', sprintf('Unexpected action for variable %s (value %s)', $ident, $value));
+                $this->DebugValue('Variable Action', sprintf('Unexpected action for variable %s (value %s)', $ident, $value));
         }
     }
 
@@ -620,7 +620,7 @@ class PatamiSplitRGB extends Module
                 break;
             default:
                 // Unexpected message received
-                $this->Debug($senderId, sprintf('Unexpected message %d', $messageId));
+                $this->DebugValue($senderId, sprintf('Unexpected message %d', $messageId));
         }
     }
 
@@ -631,7 +631,7 @@ class PatamiSplitRGB extends Module
     protected function OnObjectDeleted($objectId)
     {
         // Log the event
-        $this->Debug($objectId, 'Object deleted');
+        $this->DebugValue($objectId, 'Object deleted');
 
         // Apply the changes to trigger error message
         IPS::ApplyChanges($this->GetId());
@@ -646,7 +646,7 @@ class PatamiSplitRGB extends Module
     protected function OnVariableChanged($objectId, $newValue, $oldValue)
     {
         // Log the event
-        $this->Debug($objectId, sprintf('Monitored variable changed (%s => %s)', serialize($oldValue), serialize($newValue)));
+        $this->DebugValue($objectId, sprintf('Monitored variable changed (%s => %s)', serialize($oldValue), serialize($newValue)));
 
         // Update the status variables
         $this->UpdateStatus();
@@ -672,21 +672,21 @@ class PatamiSplitRGB extends Module
             foreach ($drivers as $driver) {
                 $status |= $driver->GetSwitch();
             }
-            $this->Debug('New Status', $status);
+            $this->DebugValue('New Status', $status);
 
             // Determine the color
             /** @var GetDimLevelInterface $driver */
             $driver = $drivers['red'];
             $redValue = intval($driver->GetDimLevel() * 0xFF);
-            $this->Debug('Red', $redValue);
+            $this->DebugValue('Red', $redValue);
             $driver = $drivers['green'];
             $greenValue = intval($driver->GetDimLevel() * 0xFF);
-            $this->Debug('Green', $greenValue);
+            $this->DebugValue('Green', $greenValue);
             $driver = $drivers['blue'];
             $blueValue = intval($driver->GetDimLevel() * 0xFF);
-            $this->Debug('Blue', $blueValue);
+            $this->DebugValue('Blue', $blueValue);
             $color->SetRGB($redValue, $greenValue, $blueValue);
-            $this->Debug('New Color', $color->GetHex());
+            $this->DebugValue('New Color', $color->GetHex());
         }
 
         // Update the variables

@@ -56,7 +56,7 @@ abstract class IOModule extends Module
         // Activate workaround for IP-Symcon bug
         if (! isset($_IPS)) {
             global $_IPS;
-            $this->Debug('IP-Symcon', 'Workaround for IP-Symcon bug activated');
+            $this->DebugValue('IP-Symcon', 'Workaround for IP-Symcon bug activated');
         }
 
         // Don't run if executed manually from the script editor
@@ -78,7 +78,7 @@ abstract class IOModule extends Module
         $errors = ob_get_contents();
         ob_end_clean();
         if ($errors != '') {
-            $this->Debug('Unexpected Output', $errors);
+            $this->DebugValue('Unexpected Output', $errors);
         }
 
         // Send the response
@@ -92,7 +92,7 @@ abstract class IOModule extends Module
     protected function ReadRequest()
     {
         $text = @file_get_contents('php://input');
-        $this->Debug('Incoming Request Data', $text);
+        $this->DebugValue('Incoming Request Data', $text);
 
         return $text;
     }
@@ -113,7 +113,7 @@ abstract class IOModule extends Module
     {
         // Get the response as text
         $text = $response->GetText();
-        $this->Debug('Outgoing Response Data', $text);
+        $this->DebugValue('Outgoing Response Data', $text);
 
         // Get the response content type
         $contentType = $response->GetContentType();

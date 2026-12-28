@@ -235,7 +235,7 @@ trait IOModuleTrait
             try {
                 if (method_exists($this, 'RecordGatewayError')) $this->RecordGatewayError($e);
             } catch (\Throwable $ignored) {}
-            $this->Debug('Caught Exception', get_class($e));
+            $this->DebugValue('Caught Exception', get_class($e));
             $locale = isset($request)? $request->GetLocale(): $this->GetLocale();
             $response = $this->CreateExceptionResponse($e, $locale);
         }
@@ -287,7 +287,7 @@ trait IOModuleTrait
      * @param string $name Name of the intent configuration property.
      * @return mixed Value of the property.
      */
-    public function ReadIntentProperty(ModuleIntent $intent, $name)
+    public function ReadIntentProperty(ModuleIntent $intent, string $name)
     {
         // Get the property name
         $propertyName = $this->GetTranslatedPropertyName(get_class($intent), $name);
@@ -354,7 +354,7 @@ trait IOModuleTrait
         // Wait for exclusive buffer access
         $result = IPS::SemaphoreEnter($this->GetLastResponseSemaphoreName(), $this->GetLastResponseSemaphoreTimeout());
         if (! $result) {
-            $this->Debug('Get Last Response', 'Timeout waiting for exclusive buffer access');
+            $this->DebugValue('Get Last Response', 'Timeout waiting for exclusive buffer access');
             throw new LastResponseNotFoundException();
         }
 
@@ -370,7 +370,7 @@ trait IOModuleTrait
 
         // Return false if deserialization failed
         if (! $response instanceof ResponseInterface) {
-            $this->Debug('Get Last Response', sprintf('Unserialized response is not an object that implements Patami\IPS\IO\ResponseInterface: %s', $buffer));
+            $this->DebugValue('Get Last Response', sprintf('Unserialized response is not an object that implements Patami\IPS\IO\ResponseInterface: %s', $buffer));
             throw new LastResponseNotFoundException();
         }
 
@@ -388,7 +388,7 @@ trait IOModuleTrait
         // Wait for exclusive buffer access
         $result = IPS::SemaphoreEnter($this->GetLastResponseSemaphoreName(), $this->GetLastResponseSemaphoreTimeout());
         if (! $result) {
-            $this->Debug('Set Last Response', 'Timeout waiting for exclusive buffer access');
+            $this->DebugValue('Set Last Response', 'Timeout waiting for exclusive buffer access');
             return false;
         }
 

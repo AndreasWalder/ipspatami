@@ -389,13 +389,13 @@ class PatamiAutoSwitch extends Module
             $triggerVariableId = $this->GetTriggerVariableId();
             if ($triggerVariableId) {
                 $triggerVariable = Objects::GetByID($triggerVariableId);
-                $this->Debug($tag, utf8_decode($triggerVariable->GetLocation()));
+                $this->DebugValue($tag, utf8_decode($triggerVariable->GetLocation()));
                 if (! $triggerVariable instanceof BooleanVariable) {
-                    $this->Debug($tag, 'The variable is not a boolean variable');
+                    $this->DebugValue($tag, 'The variable is not a boolean variable');
                     throw new ModuleException('', self::STATUS_ERROR_TRIGGER_VARIABLE_INVALID);
                 }
             } else {
-                $this->Debug($tag, 'Not configured');
+                $this->DebugValue($tag, 'Not configured');
             }
 
             // Check if the delayed trigger variable is a boolean variable
@@ -403,42 +403,42 @@ class PatamiAutoSwitch extends Module
             $delayedTriggerVariableId = $this->GetDelayedTriggerVariableId();
             if ($delayedTriggerVariableId) {
                 $delayedTriggerVariable = Objects::GetByID($delayedTriggerVariableId);
-                $this->Debug($tag, utf8_decode($delayedTriggerVariable->GetLocation()));
+                $this->DebugValue($tag, utf8_decode($delayedTriggerVariable->GetLocation()));
                 if (! $delayedTriggerVariable instanceof BooleanVariable) {
-                    $this->Debug($tag, 'The variable is not a boolean variable');
+                    $this->DebugValue($tag, 'The variable is not a boolean variable');
                     throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_VARIABLE_INVALID);
                 }
             } else {
-                $this->Debug($tag, 'Not configured');
+                $this->DebugValue($tag, 'Not configured');
             }
 
             // Check the delayed trigger switch on delay settings
             // Check if the minimum delay is too low
             $tag = 'Delayed Trigger On Delay Validation';
             $minOnDelay = $this->GetDelayedTriggerOnDelayMinimum();
-            $this->Debug($tag, sprintf('Minimum: %d', $minOnDelay));
+            $this->DebugValue($tag, sprintf('Minimum: %d', $minOnDelay));
             if ($minOnDelay < 0) {
-                $this->Debug($tag, 'The minimum delay is lower than 0');
+                $this->DebugValue($tag, 'The minimum delay is lower than 0');
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_ON_DELAY_MINIMUM_INVALID);
             }
             // Check if the maximum delay is too low
             $maxOnDelay = $this->GetDelayedTriggerOnDelayMaximum();
-            $this->Debug($tag, sprintf('Maximum: %d', $maxOnDelay));
+            $this->DebugValue($tag, sprintf('Maximum: %d', $maxOnDelay));
             if ($maxOnDelay < $minOnDelay) {
-                $this->Debug($tag, 'The maximum delay is lower than the minimum delay');
+                $this->DebugValue($tag, 'The maximum delay is lower than the minimum delay');
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_ON_DELAY_MAXIMUM_INVALID);
             }
             // Check if the step size is too low
             $onStepSize = $this->GetDelayedTriggerOnDelayStepSize();
-            $this->Debug($tag, sprintf('Step Size: %d', $onStepSize));
+            $this->DebugValue($tag, sprintf('Step Size: %d', $onStepSize));
             if ($onStepSize < 1) {
-                $this->Debug($tag, 'The step size is lower than 1');
+                $this->DebugValue($tag, 'The step size is lower than 1');
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_ON_DELAY_STEP_SIZE_INVALID);
             }
             // Check if the step size is too high
             $maxOnStepSize = $maxOnDelay - $minOnDelay;
             if ($onStepSize > $maxOnStepSize) {
-                $this->Debug($tag, sprintf('The step size is higher than %d', $maxOnStepSize));
+                $this->DebugValue($tag, sprintf('The step size is higher than %d', $maxOnStepSize));
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_ON_DELAY_STEP_SIZE_INVALID);
             }
 
@@ -446,29 +446,29 @@ class PatamiAutoSwitch extends Module
             // Check if the minimum delay is too low
             $tag = 'Delayed Trigger Off Delay Validation';
             $minOffDelay = $this->GetDelayedTriggerOffDelayMinimum();
-            $this->Debug($tag, sprintf('Minimum: %d', $minOffDelay));
+            $this->DebugValue($tag, sprintf('Minimum: %d', $minOffDelay));
             if ($minOffDelay < 0) {
-                $this->Debug($tag, 'The minimum delay is lower than 0');
+                $this->DebugValue($tag, 'The minimum delay is lower than 0');
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_OFF_DELAY_MINIMUM_INVALID);
             }
             // Check if the maximum delay is too low
             $maxOffDelay = $this->GetDelayedTriggerOffDelayMaximum();
-            $this->Debug($tag, sprintf('Maximum: %d', $maxOffDelay));
+            $this->DebugValue($tag, sprintf('Maximum: %d', $maxOffDelay));
             if ($maxOffDelay < $minOffDelay) {
-                $this->Debug($tag, 'The maximum delay is lower than the minimum delay');
+                $this->DebugValue($tag, 'The maximum delay is lower than the minimum delay');
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_OFF_DELAY_MAXIMUM_INVALID);
             }
             // Check if the step size is too low
             $offStepSize = $this->GetDelayedTriggerOffDelayStepSize();
-            $this->Debug($tag, sprintf('Step Size: %d', $offStepSize));
+            $this->DebugValue($tag, sprintf('Step Size: %d', $offStepSize));
             if ($offStepSize < 1) {
-                $this->Debug($tag, 'The step size is lower than 1');
+                $this->DebugValue($tag, 'The step size is lower than 1');
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_OFF_DELAY_STEP_SIZE_INVALID);
             }
             // Check if the step size is too high
             $maxOffStepSize = $maxOffDelay - $minOffDelay;
             if ($offStepSize > $maxOffStepSize) {
-                $this->Debug($tag, sprintf('The step size is higher than %d', $maxOffStepSize));
+                $this->DebugValue($tag, sprintf('The step size is higher than %d', $maxOffStepSize));
                 throw new ModuleException('', self::STATUS_ERROR_DELAYED_TRIGGER_OFF_DELAY_STEP_SIZE_INVALID);
             }
 
@@ -478,24 +478,24 @@ class PatamiAutoSwitch extends Module
             $this->SetBuffer(self::SWITCH_OBJECT_DRIVER_BUFFER_NAME, '');
             $switchObjectId = $this->GetSwitchObjectId();
             if ($switchObjectId) {
-                $this->Debug($tag, utf8_decode(IPS::GetLocation($switchObjectId)));
+                $this->DebugValue($tag, utf8_decode(IPS::GetLocation($switchObjectId)));
                 // Listen for instance reloads
                 $this->ListenForInstanceReloads($switchObjectId);
                 try {
                     // Detect the driver
                     /** @var Driver $driver */
                     $driver = Drivers::AutoDetect($switchObjectId, 'Patami\\IPS\\Objects\\Drivers\\SetSwitchInterface');
-                    $this->Debug($tag, sprintf('Driver: %s', $driver->GetName()));
+                    $this->DebugValue($tag, sprintf('Driver: %s', $driver->GetName()));
                     // Remember the driver
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->SetBuffer(self::SWITCH_OBJECT_DRIVER_BUFFER_NAME, serialize($driver));
                 } catch (InvalidObjectException $e) {
                     // No driver found
-                    $this->Debug($tag, 'Object is not supported');
+                    $this->DebugValue($tag, 'Object is not supported');
                     throw new ModuleException('', self::STATUS_ERROR_SWITCH_OBJECT_INVALID);
                 }
             } else {
-                $this->Debug($tag, 'Not configured');
+                $this->DebugValue($tag, 'Not configured');
             }
 
             // Initialize status variable position index
@@ -637,7 +637,7 @@ class PatamiAutoSwitch extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Unregistering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Unregistering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->UnregisterMessage($objectId, $messageId);
@@ -649,7 +649,7 @@ class PatamiAutoSwitch extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Registering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Registering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->RegisterMessage($objectId, $messageId);
@@ -861,7 +861,7 @@ class PatamiAutoSwitch extends Module
                 $this->StartOffTimer();
                 break;
             default:
-                $this->Debug('Set Activity', sprintf('Unknown activity %d', $activity));
+                $this->DebugValue('Set Activity', sprintf('Unknown activity %d', $activity));
                 return;
         }
     }
@@ -908,7 +908,7 @@ class PatamiAutoSwitch extends Module
      * @param bool $value True to switch on, false to switch off.
      * @return bool True if switching was successful, false if not.
      */
-    public function SetSwitch($value)
+    public function SetSwitch(bool $value)
     {
         // Determine values
         if ($value) {
@@ -924,7 +924,7 @@ class PatamiAutoSwitch extends Module
 
         // Return if the instance is invalid
         if (! $this->IsValid()) {
-            $this->Debug($tag, 'Instance is invalid, skipping');
+            $this->DebugValue($tag, 'Instance is invalid, skipping');
             return false;
         }
 
@@ -936,12 +936,12 @@ class PatamiAutoSwitch extends Module
 
         // Return if there is no need to switch
         if ($value == $this->IsSwitchOn()) {
-            $this->Debug($tag, 'Already at the desired state, skipping');
+            $this->DebugValue($tag, 'Already at the desired state, skipping');
             return true;
         }
 
         // Set the value
-        $this->Debug($tag, 'Setting status variable');
+        $this->DebugValue($tag, 'Setting status variable');
         /** @var BooleanVariable $variable */
         $variable = $instance->GetChildByIdent(self::VAR_SWITCH);
         $variable->Set($value);
@@ -951,7 +951,7 @@ class PatamiAutoSwitch extends Module
         /** @noinspection PhpUndefinedMethodInspection */
         $driver = @unserialize($this->GetBuffer(self::SWITCH_OBJECT_DRIVER_BUFFER_NAME));
         if ($driver instanceof SetSwitchInterface) {
-            $this->Debug($tag, 'Switching object');
+            $this->DebugValue($tag, 'Switching object');
             $driver->SetSwitch($value);
         }
 
@@ -980,7 +980,7 @@ class PatamiAutoSwitch extends Module
                 $this->SetSwitch($value);
                 break;
             default:
-                $this->Debug('Variable Action', sprintf('Unexpected action for variable %s (value %s)', $ident, $value));
+                $this->DebugValue('Variable Action', sprintf('Unexpected action for variable %s (value %s)', $ident, $value));
         }
     }
 
@@ -1001,17 +1001,17 @@ class PatamiAutoSwitch extends Module
         // Perform action based on the new value
         if ($value) {
             // Enabled automatic switching
-            $this->Debug($tag, 'Enabled');
+            $this->DebugValue($tag, 'Enabled');
         } else {
             // Disabled automatic switching
-            $this->Debug($tag, 'Disabled');
+            $this->DebugValue($tag, 'Disabled');
             // Change activity is necessary
             $activity = $this->GetActivity();
             if ($activity == self::ACTIVITY_WAITING_SWITCH_ON) {
-                $this->Debug($tag, 'Waiting to switch on, switching off again');
+                $this->DebugValue($tag, 'Waiting to switch on, switching off again');
                 $this->SetActivity(self::ACTIVITY_OFF);
             } elseif ($activity == self::ACTIVITY_WAITING_SWITCH_OFF) {
-                $this->Debug($tag, 'Waiting to switch off, switching on again');
+                $this->DebugValue($tag, 'Waiting to switch off, switching on again');
                 $this->SetActivity(self::ACTIVITY_ON);
             }
         }
@@ -1032,12 +1032,12 @@ class PatamiAutoSwitch extends Module
         $variable->Set($value);
 
         // Log the new value
-        $this->Debug($tag, sprintf('New delay is %d seconds', $value));
+        $this->DebugValue($tag, sprintf('New delay is %d seconds', $value));
 
         // Restart the timer if necessary
         $activity = $this->GetActivity();
         if ($activity == self::ACTIVITY_WAITING_SWITCH_ON) {
-            $this->Debug($tag, 'Waiting to switch on, restarting timer');
+            $this->DebugValue($tag, 'Waiting to switch on, restarting timer');
             $this->StartOnTimer();
         }
     }
@@ -1057,12 +1057,12 @@ class PatamiAutoSwitch extends Module
         $variable->Set($value);
 
         // Log the new value
-        $this->Debug($tag, sprintf('New delay is %d seconds', $value));
+        $this->DebugValue($tag, sprintf('New delay is %d seconds', $value));
 
         // Restart the timer if necessary
         $activity = $this->GetActivity();
         if ($activity == self::ACTIVITY_WAITING_SWITCH_OFF) {
-            $this->Debug($tag, 'Waiting to switch off, restarting timer');
+            $this->DebugValue($tag, 'Waiting to switch off, restarting timer');
             $this->StartOffTimer();
         }
     }
@@ -1078,7 +1078,7 @@ class PatamiAutoSwitch extends Module
                 break;
             default:
                 // Unexpected message received
-                $this->Debug($senderId, sprintf('Unexpected message %d', $messageId));
+                $this->DebugValue($senderId, sprintf('Unexpected message %d', $messageId));
         }
     }
 
@@ -1091,17 +1091,17 @@ class PatamiAutoSwitch extends Module
     protected function OnVariableUpdated($objectId, $newValue, $oldValue)
     {
         // Log the event
-        $this->Debug($objectId, sprintf('Monitored variable updated (%s => %s)', serialize($oldValue), serialize($newValue)));
+        $this->DebugValue($objectId, sprintf('Monitored variable updated (%s => %s)', serialize($oldValue), serialize($newValue)));
 
         // Check if the trigger variable was updated
         if ($objectId == $this->GetTriggerVariableId()) {
-            $this->Debug($objectId, 'Trigger variable');
+            $this->DebugValue($objectId, 'Trigger variable');
             $this->OnTrigger($newValue);
         }
 
         // Check if the delayed trigger variable was updated
         if ($objectId == $this->GetDelayedTriggerVariableId()) {
-            $this->Debug($objectId, 'Delayed trigger variable');
+            $this->DebugValue($objectId, 'Delayed trigger variable');
             $this->OnDelayedTrigger($newValue);
         }
     }
@@ -1116,7 +1116,7 @@ class PatamiAutoSwitch extends Module
 
         // Do nothing if automatic switching is disabled
         if (! $this->IsAutomaticEnabled()) {
-            $this->Debug($tag, 'Automatic switching is disabled, skipping');
+            $this->DebugValue($tag, 'Automatic switching is disabled, skipping');
             return;
         }
 
@@ -1126,7 +1126,7 @@ class PatamiAutoSwitch extends Module
         if ($value) {
             if ($activity == self::ACTIVITY_ON) {
                 // Switch is already on
-                $this->Debug($tag, 'Switch is already on, skipping');
+                $this->DebugValue($tag, 'Switch is already on, skipping');
             } else {
                 // Switch on immediately
                 $this->SetActivity(self::ACTIVITY_ON);
@@ -1134,7 +1134,7 @@ class PatamiAutoSwitch extends Module
         } else {
             if ($activity == self::ACTIVITY_OFF) {
                 // Switch is already off
-                $this->Debug($tag, 'Switch is already off, skipping');
+                $this->DebugValue($tag, 'Switch is already off, skipping');
             } else {
                 // Switch on immediately
                 $this->SetActivity(self::ACTIVITY_OFF);
@@ -1152,7 +1152,7 @@ class PatamiAutoSwitch extends Module
 
         // Do nothing if automatic switching is disabled
         if (! $this->IsAutomaticEnabled()) {
-            $this->Debug($tag, 'Automatic switching is disabled, skipping');
+            $this->DebugValue($tag, 'Automatic switching is disabled, skipping');
             return;
         }
 
@@ -1162,13 +1162,13 @@ class PatamiAutoSwitch extends Module
         if ($value) {
             if ($activity == self::ACTIVITY_ON) {
                 // Switch is already on
-                $this->Debug($tag, 'Switch is already on, skipping');
+                $this->DebugValue($tag, 'Switch is already on, skipping');
             } elseif ($activity == self::ACTIVITY_WAITING_SWITCH_ON) {
                 // Already waiting to switch on
-                $this->Debug($tag, 'Already waiting to switch on, skipping');
+                $this->DebugValue($tag, 'Already waiting to switch on, skipping');
             } elseif ($activity == self::ACTIVITY_WAITING_SWITCH_OFF) {
                 // Already waiting to switch on
-                $this->Debug($tag, 'Waiting to switch off, switching on again');
+                $this->DebugValue($tag, 'Waiting to switch off, switching on again');
                 $this->SetActivity(self::ACTIVITY_ON);
             } else {
                 // Start switch on timer
@@ -1177,13 +1177,13 @@ class PatamiAutoSwitch extends Module
         } else {
             if ($activity == self::ACTIVITY_OFF) {
                 // Switch is already off
-                $this->Debug($tag, 'Switch is already off, skipping');
+                $this->DebugValue($tag, 'Switch is already off, skipping');
             } elseif ($activity == self::ACTIVITY_WAITING_SWITCH_OFF) {
                 // Already waiting to switch off
-                $this->Debug($tag, 'Already waiting to switch off, skipping');
+                $this->DebugValue($tag, 'Already waiting to switch off, skipping');
             } elseif ($activity == self::ACTIVITY_WAITING_SWITCH_ON) {
                 // Already waiting to switch off
-                $this->Debug($tag, 'Waiting to switch on, switching off again');
+                $this->DebugValue($tag, 'Waiting to switch on, switching off again');
                 $this->SetActivity(self::ACTIVITY_OFF);
             } else {
                 // Start switch off timer
@@ -1199,7 +1199,7 @@ class PatamiAutoSwitch extends Module
     {
         // Get the delay
         $delay = $this->GetDelayedTriggerOnDelay();
-        $this->Debug('Switch On Timer', sprintf('Starting %d second timer', $delay));
+        $this->DebugValue('Switch On Timer', sprintf('Starting %d second timer', $delay));
 
         // Switch on and return if the delay is 0
         if ($delay == 0) {
@@ -1225,7 +1225,7 @@ class PatamiAutoSwitch extends Module
     {
         // Get the delay
         $delay = $this->GetDelayedTriggerOffDelay();
-        $this->Debug('Switch Off Timer', sprintf('Starting %d second timer', $delay));
+        $this->DebugValue('Switch Off Timer', sprintf('Starting %d second timer', $delay));
 
         // Switch off and return if the delay is 0
         if ($delay == 0) {
@@ -1269,7 +1269,7 @@ class PatamiAutoSwitch extends Module
         $this->SetTimerInterval(self::TIMER_NAME, 0);
 
         // Log that the timer was stopped
-        $this->Debug($tag, 'Timer stopped');
+        $this->DebugValue($tag, 'Timer stopped');
     }
 
     /**
@@ -1284,15 +1284,15 @@ class PatamiAutoSwitch extends Module
         // Perform action
         switch ($activity) {
             case self::ACTIVITY_WAITING_SWITCH_ON:
-                $this->Debug('Switch On Timer', 'Timer elapsed, switching on');
+                $this->DebugValue('Switch On Timer', 'Timer elapsed, switching on');
                 $this->SetActivity(self::ACTIVITY_ON);
                 break;
             case self::ACTIVITY_WAITING_SWITCH_OFF:
-                $this->Debug('Switch Off Timer', 'Timer elapsed, switching off');
+                $this->DebugValue('Switch Off Timer', 'Timer elapsed, switching off');
                 $this->SetActivity(self::ACTIVITY_OFF);
                 break;
             default:
-                $this->Debug('Timer', sprintf('Unknown timer action for activity %d', $activity));
+                $this->DebugValue('Timer', sprintf('Unknown timer action for activity %d', $activity));
         }
     }
 

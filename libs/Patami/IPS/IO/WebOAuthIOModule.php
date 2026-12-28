@@ -145,7 +145,7 @@ abstract class WebOAuthIOModule extends IOModule
         // Remove old OAuth endpoints, if any
         $this->UnregisterOAuth();
 
-        $this->Debug('Registering OAuth Endpoint', $this->oAuthId);
+        $this->DebugValue('Registering OAuth Endpoint', $this->oAuthId);
 
         // Find the WebOAuth instance
         $ids = IPS::GetInstanceListByModuleId(self::WEBOAUTH_MODULE_ID);
@@ -166,7 +166,7 @@ abstract class WebOAuthIOModule extends IOModule
                         return true;
                     }
                     // Return an error if another instance already registered the endpoint
-                    $this->Debug('Registering OAuth Endpoint', sprintf('Endpoint is already registered to instance %d', $clientId['TargetID']));
+                    $this->DebugValue('Registering OAuth Endpoint', sprintf('Endpoint is already registered to instance %d', $clientId['TargetID']));
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->SetStatus(self::STATUS_ERROR_WEBOAUTH_ALREADY_REGISTERED);
                     return false;
@@ -185,7 +185,7 @@ abstract class WebOAuthIOModule extends IOModule
             IPS::ApplyChanges($ids[0]);
 
         } else {
-            $this->Debug('Registering OAuth Endpoint', 'Cannot find the WebOAuth instance');
+            $this->DebugValue('Registering OAuth Endpoint', 'Cannot find the WebOAuth instance');
             /** @noinspection PhpUndefinedMethodInspection */
             $this->SetStatus(self::STATUS_ERROR_WEBOAUTH_INSTANCE_NOT_FOUND);
             return false;
@@ -203,7 +203,7 @@ abstract class WebOAuthIOModule extends IOModule
      */
     protected function UnregisterOAuth()
     {
-        $this->Debug('Unregistering OAuth Endpoint', $this->oAuthId);
+        $this->DebugValue('Unregistering OAuth Endpoint', $this->oAuthId);
 
         // Find the WebOAuth instance
         $ids = IPS::GetInstanceListByModuleId(self::WEBOAUTH_MODULE_ID);

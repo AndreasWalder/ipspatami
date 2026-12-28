@@ -95,7 +95,7 @@ class ModuleDebugLogger extends Logger
             $text = $this->FormatAsString($message);
 
             // Send the text to the module's debug log
-            $this->module->Debug($tag, $text, $data);
+            $this->module->Debug((string)$tag, is_string($text)?$text:serialize($text), $data);
 
         }
     }

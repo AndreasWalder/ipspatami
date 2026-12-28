@@ -151,14 +151,14 @@ abstract class WebHookIOModule extends IOModule
         /** @noinspection PhpUndefinedMethodInspection */
         $path = strtolower($this->ReadPropertyString('WebHookSubPath'));
         if (! preg_match('/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/', $path)) {
-            $this->Debug('WebHook Validation', 'Path is invalid');
+            $this->DebugValue('WebHook Validation', 'Path is invalid');
             /** @noinspection PhpUndefinedMethodInspection */
             $this->SetStatus(self::STATUS_ERROR_WEBHOOK_PATH_INVALID);
             // Unregister the WebHook
             $this->UnregisterHook();
             return;
         }
-        $this->Debug('WebHook Validation', 'Path is valid');
+        $this->DebugValue('WebHook Validation', 'Path is valid');
 
         // Register the WebHook
         $result = $this->RegisterHook();
@@ -221,7 +221,7 @@ abstract class WebHookIOModule extends IOModule
         // Get the WebHook path
         $path = $this->GetWebHookPath();
 
-        $this->Debug('Registering WebHook', $path);
+        $this->DebugValue('Registering WebHook', $path);
 
         // Find the WebHook instance
         $ids = IPS::GetInstanceListByModuleId(self::WEBHOOK_MODULE_ID);
@@ -240,7 +240,7 @@ abstract class WebHookIOModule extends IOModule
                         return true;
                     }
                     // Return an error if another instance already registered the hook
-                    $this->Debug('Registering WebHook', sprintf('Hook is already registered to instance %d', $hook['TargetID']));
+                    $this->DebugValue('Registering WebHook', sprintf('Hook is already registered to instance %d', $hook['TargetID']));
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->SetStatus(self::STATUS_ERROR_WEBHOOK_ALREADY_REGISTERED);
                     return false;
@@ -263,7 +263,7 @@ abstract class WebHookIOModule extends IOModule
             $this->SetSummary($path);
 
         } else {
-            $this->Debug('Registering WebHook', 'Cannot find the WebHook instance');
+            $this->DebugValue('Registering WebHook', 'Cannot find the WebHook instance');
             /** @noinspection PhpUndefinedMethodInspection */
             $this->SetStatus(self::STATUS_ERROR_WEBHOOK_INSTANCE_NOT_FOUND);
             return false;
@@ -283,7 +283,7 @@ abstract class WebHookIOModule extends IOModule
      */
     protected function UnregisterHook($setSummary = true)
     {
-        $this->Debug('Unregistering WebHook', '');
+        $this->DebugValue('Unregistering WebHook', '');
 
         // Find the WebHook instance
         $ids = IPS::GetInstanceListByModuleId(self::WEBHOOK_MODULE_ID);
@@ -347,7 +347,7 @@ abstract class WebHookIOModule extends IOModule
         // Log original source IP address (as the request seems to be coming from the IP-Symcon Connect reverse proxy)
         // The reverse proxy sets the HTTP_X_FORWARDED_FOR header with the original IP address.
         $sourceIP = @$_SERVER['HTTP_X_FORWARDED_FOR'];
-        $this->Debug('Incoming Request Source IP', $sourceIP);
+        $this->DebugValue('Incoming Request Source IP', $sourceIP);
 
         // Call the parent method
         parent::ProcessData();

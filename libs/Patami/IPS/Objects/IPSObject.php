@@ -851,7 +851,7 @@ abstract class IPSObject implements DebugInterface
         }
 
         // Send the debug to the target
-        $this->debugTarget->Debug($tag, $message, $data);
+        $this->debugTarget->Debug((string)$tag, is_string($message)?$message:serialize($message), $data);
 
         // Enable fluent interface
         return $this;

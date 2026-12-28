@@ -246,39 +246,39 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         // Validate Application ID
         $id = $this->GetAllowedApplicationId();
         if (! preg_match('/^amzn1\.ask\.skill\.[0-9a-f]{8}\-[0-9a-f]{4}\-[0-9a-f]{4}\-[0-9a-f]{4}\-[0-9a-f]{12}$/', $id)) {
-            $this->Debug('Application ID Validation', 'ID is invalid');
+            $this->DebugValue('Application ID Validation', 'ID is invalid');
             /** @noinspection PhpUndefinedMethodInspection */
             $this->SetStatus(self::STATUS_ERROR_APPLICATION_ID_INVALID);
             return;
         }
-        $this->Debug('Application ID Validation', 'ID is valid');
+        $this->DebugValue('Application ID Validation', 'ID is valid');
 
         // Validate User ID
         $id = (string)$this->GetAllowedUserId();
         if ($id !== '') {
             if (!preg_match('/^amzn1\.ask\.account\.[0-9A-Z]+$/', $id)) {
-                $this->Debug('User ID Validation', 'ID is invalid');
+                $this->DebugValue('User ID Validation', 'ID is invalid');
                 /** @noinspection PhpUndefinedMethodInspection */
                 $this->SetStatus(self::STATUS_ERROR_USER_ID_INVALID);
                 return;
             }
-            $this->Debug('User ID Validation', 'ID is valid');
+            $this->DebugValue('User ID Validation', 'ID is valid');
         } else {
             // empty = allow all users (no whitelist)
-            $this->Debug('User ID Validation', 'ID is empty (allow all users)');
+            $this->DebugValue('User ID Validation', 'ID is empty (allow all users)');
         }
 
         // Validate Launch Request Intent ID
         $id = $this->GetLaunchIntentId();
         if ($id == 0) {
             // No intent is set, this is OK, but will generate a voice warning if the skill is called without a command
-            $this->Debug('Launch Request Intent ID Validation', 'No intent set');
+            $this->DebugValue('Launch Request Intent ID Validation', 'No intent set');
         } else {
             $info = IPS::GetInstance($id);
             // Validate module is of the correct type
             $moduleId = $info['ModuleInfo']['ModuleID'];
             if ($moduleId != '{F14921A2-405D-4576-A389-95FB9A5CD730}') {
-                $this->Debug('Launch Request Intent ID Validation', sprintf('Wrong instance type (%s)', $moduleId));
+                $this->DebugValue('Launch Request Intent ID Validation', sprintf('Wrong instance type (%s)', $moduleId));
                 /** @noinspection PhpUndefinedMethodInspection */
                 $this->SetStatus(self::STATUS_ERROR_LAUNCH_REQUEST_INTENT_INVALID);
                 return;
@@ -287,12 +287,12 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
             $parentId = $info['ConnectionID'];
             /** @noinspection PhpUndefinedFieldInspection */
             if ($parentId !== $this->InstanceID) {
-                $this->Debug('Launch Request Intent ID Validation', 'Intent instance is not connected to this WebHook');
+                $this->DebugValue('Launch Request Intent ID Validation', 'Intent instance is not connected to this WebHook');
                 /** @noinspection PhpUndefinedMethodInspection */
                 $this->SetStatus(self::STATUS_ERROR_LAUNCH_REQUEST_INTENT_WRONG_CONNECTION);
                 return;
             }
-            $this->Debug('Launch Request Intent ID Validation', 'ID is valid');
+            $this->DebugValue('Launch Request Intent ID Validation', 'ID is valid');
         }
 
         parent::Configure();
@@ -322,7 +322,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         return $this->gatewaySignatureVerified === true;
     }
 
-    public function MayUseAudioVoiceFallback(array $data, $intentName)
+    public function MayUseAudioVoiceFallback(array $data, string $intentName)
     {
         return $this->ReadPropertyBoolean('AudioVoiceFallback') && $this->GetAudioEventIntentId()>0
             && $this->IsGatewaySignatureVerified() && GatewayDiagnostics::IsVoiceCandidate($data)
@@ -330,7 +330,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     }
 
     /** Do not let new diagnostic storage, logging or formatting interrupt the working Skill. */
-    public function RecordGatewayRoute($kind, $name, $id=0)
+    public function RecordGatewayRoute(string $kind, string $name, int $id=0)
     {
         if (!is_array($this->gatewayTrace)) return;
         $name=GatewayDiagnostics::Name($name);
@@ -342,7 +342,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         }
     }
 
-    public function RecordGatewayError($error)
+    public function RecordGatewayError(\Throwable $error)
     {
         if (is_array($this->gatewayTrace)) {
             $this->gatewayTrace['error']=is_object($error)?get_class($error):'handler_error';
@@ -363,7 +363,15 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $this->protectGatewayDebug=true;
         try {
             try {
-                $this->protectGatewayDebug=$this->ReadPropertyBoolean('ProtectGatewayDebug');
+                // Use the ordinary configuration API, not IPSModule's instance-interface getter.
+                // During module reload a valid configuration may not yet be accessible. Default to protection.
+                $id=(int)$this->InstanceID;
+                if ($id>0 && function_exists('IPS_InstanceExists') && function_exists('IPS_GetConfiguration')
+                    && IPS_InstanceExists($id)) {
+                    $cfg=json_decode(IPS_GetConfiguration($id),true);
+                    if (is_array($cfg) && ($cfg['ProtectGatewayDebug']??null)===false)
+                        $this->protectGatewayDebug=false;
+                }
             } catch (\Throwable $ignored) {
                 $this->protectGatewayDebug=true;
             }
@@ -374,7 +382,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     }
 
     /** The raw debug switch only affects live requests on this WebHook, never module loading. */
-    public function Debug($tag, $message, array $data = null)
+    public function Debug(string $tag, string $message, array $data = null)
     {
         if ($this->protectGatewayDebug) {
             try { $message=GatewayDiagnostics::SafeDebug($tag,$message); }
@@ -457,7 +465,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         return json_encode(array(
             'version'=>'3.7',
-            'build'=>2,
+            'build'=>3,
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),
             'protectDebug'=>$this->ReadPropertyBoolean('ProtectGatewayDebug'),
@@ -536,7 +544,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
                         ? $e->getMessage() : 'identity_or_verification_error';
                     if ($strict) {
                         $this->gatewayTrace['result']='signature_rejected';
-                        $this->Debug('Gateway verification rejected',$this->gatewayTrace['signature']);
+                        $this->DebugValue('Gateway verification rejected',$this->gatewayTrace['signature']);
                         http_response_code(400);
                         return $response=Response::Create()->AsAudioEventResponse();
                     }
@@ -560,7 +568,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         } catch (\Throwable $e) {
             $this->RecordGatewayError($e);
             $this->gatewayTrace['result']='handler_error';
-            $this->Debug('Gateway dispatch failed',get_class($e));
+            $this->DebugValue('Gateway dispatch failed',get_class($e));
             if ($audio||$widget||$backgroundError) {
                 http_response_code(400);
                 return $response=Response::Create()->AsAudioEventResponse();

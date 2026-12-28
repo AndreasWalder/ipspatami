@@ -963,7 +963,13 @@ abstract class Module extends \IPSModule implements DebugInterface
         return null;
     }
 
-    public function Debug($tag, $message, array $data = null)
+    /** Internal entry point preserves mixed PHP values without exporting an untyped function. */
+    protected function DebugValue($tag, $message, array $data = null)
+    {
+        return $this->Debug((string)$tag, is_string($message)?$message:serialize($message), $data);
+    }
+
+    public function Debug(string $tag, string $message, array $data = null)
     {
         // Convert a non-string message to a string by serializing it
         if (! is_string($message)) {
@@ -987,7 +993,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @see Module::Debug()
      * @see Framework::IsExtendedDebuggingEnabled()
      */
-    public function DebugEx($tag, $message, array $data = null)
+    public function DebugEx(string $tag, string $message, array $data = null)
     {
         // Return if extended debugging is not enabled
         if (! Framework::IsExtendedDebuggingEnabled()) {
