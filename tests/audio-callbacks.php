@@ -113,7 +113,36 @@ namespace {
     $directive = ['type'=>'AudioPlayer.Play','playBehavior'=>'ENQUEUE',
         'audioItem'=>['stream'=>['url'=>'https://example.invalid/audio','token'=>'dummy',
            'expectedPreviousToken'=>'previous','offsetInMilliseconds'=>0]]];
-    function ACSIntent_Execute($id, $request) {
+    // Exercise the actual exported receiver method with a minimal kernel/intent double.
+    $receiverSource=file_get_contents(__DIR__.'/../Alexa Custom Skill Intent/module.php');
+    $methodStart=strpos($receiverSource,'public function Execute(string $ticket)');
+    $methodEnd=strpos($receiverSource,'    /** Passive check',$methodStart===false?0:$methodStart);
+    check($methodStart!==false&&$methodEnd!==false&&$methodEnd>$methodStart,'scalar exported receiver');
+    eval('class BridgeTestReceiver {
+        public $InstanceID;
+        public function __construct(int $id){$this->InstanceID=$id;}
+        public function GetParentId(){return !empty($GLOBALS["bridgeWrongParent"])?99:ACSIntent_GetParentId($this->InstanceID);}
+        public function GetIntentTypes(){return [1=>["className"=>BridgeTestAction::class]];}
+        public function GetIntentType(){return 1;}
+        '.substr($receiverSource,$methodStart,$methodEnd-$methodStart).'
+    }');
+    function ACSIntent_Execute(int $id,string $ticket) {
+        $GLOBALS['lastExecutionTicket']=$ticket;
+        if (!empty($GLOBALS['bridgeUnclaimed'])) return null;
+        if (!empty($GLOBALS['bridgeBeforeThrow'])) throw new \RuntimeException('simulated before consume');
+        if (!empty($GLOBALS['bridgeExpired'])) {
+            $rp=new \ReflectionProperty(SDK\IntentExecutionBridge::class,'pending');
+            $data=$rp->getValue();$data[$ticket]['expires']=microtime(true)-1;$rp->setValue(null,$data);
+        }
+        $receiver=new BridgeTestReceiver(!empty($GLOBALS['bridgeWrongReceiver'])?44:$id);
+        return $receiver->Execute($ticket);
+    }
+    class BridgeTestAction {
+        private $receiver;
+        public static function Create($receiver){$obj=new self();$obj->receiver=$receiver;return $obj;}
+        public function Execute(SDK\WebHookRequest $request) {
+        $id=$this->receiver->InstanceID;
+        if (isset($GLOBALS['expectedBridgeRequest'])) check($request===$GLOBALS['expectedBridgeRequest'],'original SDK object preserved');
         global $calls, $returnDirective, $directive;
         $calls++;
         $GLOBALS['lastHandler']=$id;
@@ -137,6 +166,7 @@ namespace {
         }
         return SDK\TellResponse::Create()->AddDirective(['type'=>'Alexa.Presentation.APL.RenderDocument']);
     }
+    }
     function check($condition,$name) {
         if (!$condition) throw new \RuntimeException('FAIL: '.$name);
     }
@@ -155,13 +185,30 @@ namespace {
         'request'=>['type'=>'AudioPlayer.PlaybackStarted',
             'requestId'=>'amzn1.echo-api.request.aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
             'locale'=>'de-DE','timestamp'=>gmdate('Y-m-d\TH:i:s\Z'),'token'=>'test-token']];
-    $process=function($data) use ($io) {return (new SDK\WebHookRequest($io,$data,'de-DE'))->Process();};
+    $process=function($data) use ($io) {
+        $request=new SDK\WebHookRequest($io,$data,'de-DE');
+        $GLOBALS['expectedBridgeRequest']=$request;
+        try{return $request->Process();}finally{unset($GLOBALS['expectedBridgeRequest']);}
+    };
     foreach (SDK\WebHookRequest::AUDIO_EVENT_TYPES as $type) {
         $event=$base; $event['request']['type']=$type;
         $r=$process($event);
         check($r->GetText()==='{"version":"1.0","response":{}}',$type.' null response accepted');
     }
     check($calls===9,'all 9 events dispatched once');
+    $ticket=$GLOBALS['lastExecutionTicket'];
+    rejects(function()use($ticket){ACSIntent_Execute(42,$ticket);},'consumed execution ticket cannot be replayed');
+    rejects(function(){ACSIntent_Execute(42,'{"request":{}}');},'raw JSON cannot bypass gateway');
+    foreach(['bridgeUnclaimed','bridgeBeforeThrow','bridgeWrongReceiver','bridgeWrongParent','bridgeExpired'] as $fault){
+        $GLOBALS[$fault]=true;
+        rejects(function()use($process,$base){$process($base);},'execution ticket fails closed: '.$fault);
+        unset($GLOBALS[$fault]);
+        $ticket=$GLOBALS['lastExecutionTicket'];
+        rejects(function()use($ticket){ACSIntent_Execute(42,$ticket);},'failed execution ticket cannot be retried: '.$fault);
+        check($calls===9,'no action for failed ticket: '.$fault);
+    }
+    $rp=new \ReflectionProperty(SDK\IntentExecutionBridge::class,'pending');
+    check($rp->getValue()===[],'execution registry cleaned after success and exceptions');
     $returnDirective=true;
     $event=$base; $event['request']['type']='AudioPlayer.PlaybackNearlyFinished';
     $r=$process($event);
@@ -270,7 +317,7 @@ namespace {
     $gateway->properties['ProtectGatewayDebug']=true;
     $gateway->DispatchHTTP();
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'enabled live debug protection retained');
-    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===4,'hotfix build visible in diagnosis');
+    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===5,'hotfix build visible in diagnosis');
     $info=SDK\GatewayDiagnostics::RequestInfo($bad);
     check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
     check(!str_contains(json_encode($info),'test-token'),'no request tokens');
@@ -364,6 +411,9 @@ namespace {
         $signed($apl);
         $GLOBALS['throwHandler']=false;
         check($calls===$old+4,'explicit APL never executes action twice');
+        $ticket=$GLOBALS['lastExecutionTicket'];
+        rejects(function()use($ticket){ACSIntent_Execute(42,$ticket);},'action exception cannot be replayed');
+        check($calls===$old+4,'no duplicate action after exception');
         $gateway->properties['APLEventIntentID']=43;
         $signed($apl);
         check($calls===$old+4,'explicit APL refuses other webhook');

@@ -349,7 +349,8 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
             $this->gatewayTrace['error']=is_object($error)?get_class($error):'handler_error';
             if ($error instanceof \Throwable && in_array($error->getMessage(),array(
                 'widget_request_not_verified','widget_envelope_invalid','widget_arguments_invalid',
-                'widget_music_requires_session','widget_package_not_allowed','widget_intent_not_ready','widget_response_invalid'),true))
+                'widget_music_requires_session','widget_package_not_allowed','widget_intent_not_ready','widget_response_invalid',
+                 'intent_bridge_invalid','intent_bridge_unclaimed','intent_bridge_target_invalid'),true))
                 $this->gatewayTrace['reason']=$error->getMessage();
         }
     }
@@ -466,7 +467,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         return json_encode(array(
             'version'=>'3.7',
-            'build'=>4,
+            'build'=>5,
             'intentBridgeProbe'=>json_decode((string)$this->GetBuffer('IntentBridgeProbe'),true)?:array('result'=>'not_tested'),
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),

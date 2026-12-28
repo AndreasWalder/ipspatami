@@ -183,7 +183,7 @@ class InstanceIntent extends Intent
 
         // Execute the intent instance and return the result
         /** @noinspection PhpUndefinedFunctionInspection */
-        return ACSIntent_Execute($this->GetInstanceId(), $request);
+        return IntentExecutionBridge::Invoke((int)$this->GetInstanceId(), (int)$this->container->GetId(), $request);
     }
 
 }
