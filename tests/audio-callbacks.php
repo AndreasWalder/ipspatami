@@ -53,6 +53,7 @@ namespace Patami\IPS\System {
         }
         public static function GetInstanceListByModuleId($id) { return $GLOBALS['instanceIds']??[42]; }
         public static function GetProperty($id,$name) { return $name==='IntentType'?1:46711; }
+        public static function ScriptExists($id) { return $id===46711; }
         public static function SemaphoreEnter($name,$timeout) { return true; }
         public static function SemaphoreLeave($name) {}
     }
@@ -96,6 +97,10 @@ namespace {
         $GLOBALS['lastIntent']=$request->GetIntentName();
         if (!empty($GLOBALS['throwHandler'])) throw new \RuntimeException('test action error');
 
+        if (method_exists($request,'GetWidgetActionScriptId') && $request->GetWidgetActionScriptId()>0) {
+            check($request->GetWidgetActionScriptId()===46711,'widget has trusted local action provenance');
+            return SDK\TellResponse::CreatePlainText('widget test');
+        }
         if ($request->IsAudioEvent()) {
             check($request->GetIntentName()==='GetHaus','callback intent selected');
             check($request->GetSessionId()===null,'sessionless request');
@@ -304,6 +309,54 @@ namespace {
         $res=$signed($notification);
         check($calls===$old+6 && $res->GetText()==='{"version":"1.0","response":{}}','signed error notification no action');
         check(!str_contains($gateway->GetGatewayDiagnostics(),'private-text'),'error message not exposed');
+
+        // Widget lifecycles and widget APL are a dedicated, signed path, never a speech intent fallback.
+        $gateway->properties['GatewaySignatureMode']=0;
+        $gateway->properties['WidgetEventIntentID']=42;
+        $widget=$base;
+        $widget['request']['type']='Alexa.DataStore.PackageManager.UsagesInstalled';
+        unset($widget['request']['token']);
+        $widget['request']['payload']=['packageId'=>'IAHJalousien','usages'=>[]];
+        $before=$calls;
+        $_SERVER=[];
+        $gateway->Dispatch($widget);
+        check($calls===$before,'unsigned widget rejected even in compatibility mode');
+        $res=$signed($widget);
+        check($calls===++$before && $res->GetText()==='{"version":"1.0","response":{}}','signed sessionless installation dispatched silently');
+        $pair=$widget;
+        $pair['request']['type']='Alexa.Presentation.APL.UserEvent';
+        $pair['request']['arguments']=['iahWidgetV1','blinds','pair'];
+        unset($pair['request']['payload']);
+        $res=$signed($pair);
+        check($calls===++$before && $res->GetText()==='{"version":"1.0","response":{}}','sessionless pair is accepted silently');
+        $pair['session']=$bad['session'];
+        $res=$signed($pair);
+        check($calls===++$before && isset($res->GetData()['response']['outputSpeech']),'real session pair permits speech');
+        $rule=$pair;unset($rule['session']);
+        $rule['request']['arguments']=['iahWidgetV1','blinds','rule','OG',0,str_repeat('a',64)];
+        $res=$signed($rule);
+        check($calls===++$before && $res->GetText()==='{"version":"1.0","response":{}}','verified INLINE rule is dispatched once and silent');
+        $invalid=$rule;$invalid['request']['arguments'][5]='invalid';
+        $signed($invalid);check($calls===$before,'invalid rule hash not routed');
+        $invalid=$pair;$invalid['session']['sessionId']='invalid';
+        $signed($invalid);check($calls===$before,'malformed supplied session rejected, not substituted');
+        $invalid=$pair;unset($invalid['session']);$invalid['request']['arguments']=['iahWidgetV1','music','resume'];
+        $signed($invalid);check($calls===$before,'sessionless music cannot advance playback');
+        $invalid=$widget;$invalid['context']['System']['application']['applicationId']='not-allowed';
+        $signed($invalid);check($calls===$before,'wrong skill not dispatched');
+        $foreign=$widget;$foreign['context']['System']['user']['userId']='not-allowed';
+        $signed($foreign);check($calls===$before,'foreign identity not dispatched');
+        $foreign=$widget;$foreign['request']['payload']['packageId']='Unknown';
+        $signed($foreign);check($calls===$before,'unlisted package not dispatched');
+        $expired=$widget;$expired['request']['timestamp']=gmdate('Y-m-d\TH:i:s\Z',time()-151);
+        $signed($expired);check($calls===$before,'expired widget not dispatched');
+        $gateway->properties['WidgetEventIntentID']=43;
+        $signed($widget);check($calls===$before,'other webhook widget handler rejected');
+        $gateway->properties['WidgetEventIntentID']=0;
+        $signed($widget);check($calls===$before,'disabled widget is not dispatched');
+        $widgetDiag=json_decode($gateway->GetGatewayDiagnostics(),true);
+        check($widgetDiag['widgetEventIntent']===0&&in_array('widget_disabled',array_column($widgetDiag['events'],'result'),true),'safe widget diagnostics expose disabled route');
+        check(!str_contains($gateway->GetGatewayDiagnostics(),$base['context']['System']['device']['deviceId']),'no raw device ID in widget diagnosis');
 
         rejects(function() use($v,$body,$sig,$pem,$capem,$dir){
             $v::VerifyCertificateAndSignature($body.' ',$sig,$pem.$capem,$dir.'/ca.pem');

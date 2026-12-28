@@ -116,3 +116,7 @@ und Legacy-Logik (z. B. globaler Repeat-Puffer und APL-Fallback). Diese werden
 bewusst nicht pauschal umgebaut. Native AudioPlayer-Sitzungen können nicht
 durch Änderungen an Patami dauerhaft zusammen mit einer Custom-Skill-APL-Ansicht
 offen gehalten werden.
+
+### 3.7 — verified Alexa house-widget callback routing
+
+Choose **Alexa – optionale Erweiterungen → Haus-Widget-Ereignis-Intent** on the Alexa Custom Skill WebHook instance. Select the existing GetHaus/custom script intent associated with the same WebHook and the actual IPSAlexaHaussteuerung Action script. 0 disables the route. The gateway validates Skill and User IDs from context, matching copies, fresh signed HTTP body and device ID; package/event allowlists and local script ownership are applied. A widget callback does not need a synthetic session. Lifecycle and INLINE responses are silent; a real STANDARD pair session may respond. Existing voice and audio routes are unchanged and widget commands remain subject to the house module's independent device and action permissions. The gateway diagnosis exposes the widget event and configured intent, not raw request IDs or credentials. Verify configuration on the physical Echo after installing the update.

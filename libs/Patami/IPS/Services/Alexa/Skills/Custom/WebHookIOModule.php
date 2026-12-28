@@ -86,6 +86,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $this->RegisterPropertyBoolean('ProtectGatewayDebug', true);
         $this->RegisterPropertyBoolean('AudioVoiceFallback', false);
         $this->RegisterPropertyInteger('APLEventIntentID', 0);
+        $this->RegisterPropertyInteger('WidgetEventIntentID', 0);
     }
 
     /**
@@ -111,6 +112,8 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
             'items'=>array(
                 array('type'=>'CheckBox','name'=>'AudioVoiceFallback','caption'=>'Fehlende Audio-Sprach-Intents an Audio-Ereignis-Intent weiterleiten'),
                 array('type'=>'SelectInstance','name'=>'APLEventIntentID','caption'=>'APL-UserEvent-Intent (0 = bestehende APL-Routen)'),
+                array('type'=>'SelectInstance','name'=>'WidgetEventIntentID','caption'=>'Haus-Widget-Ereignis-Intent (GetHaus mit Action-Skript; 0 = deaktiviert)'),
+                array('type'=>'Label','label'=>'Widgets: Nur signierte Requests der eingetragenen Skill-/Benutzer-ID an den ausgewählten Script-Intent. Keine erfundene Session-ID.'),
                 array('type'=>'Select','name'=>'GatewaySignatureMode','caption'=>'Signaturprüfung normaler Anfragen',
                     'options'=>array(
                         array('label'=>'Kompatibel (bisherige Prüfung)','value'=>0),
@@ -309,6 +312,11 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         return (int)$this->ReadPropertyInteger('APLEventIntentID');
     }
 
+    public function GetWidgetEventIntentId()
+    {
+        return (int)$this->ReadPropertyInteger('WidgetEventIntentID');
+    }
+
     public function IsGatewaySignatureVerified()
     {
         return $this->gatewaySignatureVerified === true;
@@ -326,7 +334,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         if (!is_array($this->gatewayTrace)) return;
         $name=GatewayDiagnostics::Name($name);
-        if (!in_array($kind,array('InstanceIntent','ModuleIntent','audio_fallback','apl_explicit','audio_event'),true))
+        if (!in_array($kind,array('InstanceIntent','ModuleIntent','audio_fallback','apl_explicit','audio_event','widget_event'),true))
             $kind='handler';
         if (count($this->gatewayTrace['routes'])<8) {
             $entry=array('kind'=>$kind,'name'=>$name,'id'=>(int)$id);
@@ -336,8 +344,13 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
 
     public function RecordGatewayError($error)
     {
-        if (is_array($this->gatewayTrace))
+        if (is_array($this->gatewayTrace)) {
             $this->gatewayTrace['error']=is_object($error)?get_class($error):'handler_error';
+            if ($error instanceof \Throwable && in_array($error->getMessage(),array(
+                'widget_request_not_verified','widget_envelope_invalid','widget_arguments_invalid',
+                'widget_music_requires_session','widget_package_not_allowed','widget_intent_not_ready','widget_response_invalid'),true))
+                $this->gatewayTrace['reason']=$error->getMessage();
+        }
     }
 
     /** The raw debug switch only affects this WebHook, not the action scripts or other modules. */
@@ -424,7 +437,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     public function GetGatewayDiagnostics()
     {
         return json_encode(array(
-            'version'=>'3.6',
+            'version'=>'3.7',
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),
             'protectDebug'=>$this->ReadPropertyBoolean('ProtectGatewayDebug'),
@@ -433,6 +446,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
             'audioEventIntent'=>$this->GetAudioEventIntentId(),
             'audioVoiceFallback'=>$this->ReadPropertyBoolean('AudioVoiceFallback'),
             'aplEventIntent'=>$this->GetAPLEventIntentId(),
+            'widgetEventIntent'=>$this->GetWidgetEventIntentId(),
             'launchIntent'=>$this->GetLaunchIntentId(),
             'intents'=>$this->GetGatewayIntentInventory(),
             'events'=>$this->GatewayHistory()
@@ -473,12 +487,13 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         $data=is_array($data)?$data:array();
         $type=$data['request']['type']??null;
         $audio=WebHookRequest::IsAudioEventType($type);
+        $widget=WebHookRequest::IsWidgetEnvelope($data);
         $apl=$type===Request::TYPE_APL_USER_EVENT && $this->GetAPLEventIntentId()>0;
         $backgroundError=$type===Request::TYPE_SYSTEM_EXCEPTION_ENCOUNTERED && !isset($data['session']['sessionId']);
         $fallback=$this->ReadPropertyBoolean('AudioVoiceFallback') && $this->GetAudioEventIntentId()>0
             && GatewayDiagnostics::IsVoiceCandidate($data);
         $mode=(int)$this->ReadPropertyInteger('GatewaySignatureMode');
-        $strict=$audio||$apl||$backgroundError||$mode===2;
+        $strict=$audio||$widget||$apl||$backgroundError||$mode===2;
         $response=null;
         $this->gatewaySignatureVerified=false;
         $this->gatewayTrace=GatewayDiagnostics::RequestInfo($data)+array(
@@ -488,9 +503,13 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
                 $this->gatewayTrace['result']='audio_disabled';
                 return $response=Response::Create()->AsAudioEventResponse();
             }
+            if ($widget && !$this->GetWidgetEventIntentId()) {
+                $this->gatewayTrace['result']='widget_disabled';
+                return $response=Response::Create()->AsAudioEventResponse();
+            }
             if ($strict||$mode===1||$fallback) {
                 try {
-                    $this->VerifyGatewayRequest($text,$data,$audio||$backgroundError||$fallback);
+                    $this->VerifyGatewayRequest($text,$data,$audio||$widget||$backgroundError||$fallback);
                     $this->gatewayTrace['signature']='verified';
                 } catch (\Throwable $e) {
                     $this->gatewayTrace['signature']=$e instanceof AudioVerificationException
@@ -510,7 +529,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
                 return $response=Response::Create()->AsAudioEventResponse();
             }
 
-            if (!$audio) {
+            if (!$audio && !$widget) {
                 $response=$this->ProcessStandardRequest($text);
             } else {
                 $className=$this->GetRequestClassName();
@@ -522,7 +541,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
             $this->RecordGatewayError($e);
             $this->gatewayTrace['result']='handler_error';
             $this->Debug('Gateway dispatch failed',get_class($e));
-            if ($audio||$backgroundError) {
+            if ($audio||$widget||$backgroundError) {
                 http_response_code(400);
                 return $response=Response::Create()->AsAudioEventResponse();
             }

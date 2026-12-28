@@ -69,8 +69,16 @@ final class GatewayDiagnostics
         $knownInterfaces=array('AudioPlayer','PlaybackController','Display','VideoApp',
             'Alexa.Presentation.APL','Alexa.Presentation.APLA','Alexa.Presentation.HTML');
         $error=$data['request']['error']['type']??null;
+        $args=$data['request']['arguments']??array();
+        $widget=WebHookRequest::IsWidgetEnvelope($data);
+        $package=$data['request']['payload']['packageId']??$data['request']['packageId']??null;
+        $commands=array('pair','refresh','rule','open','pause','resume','previous','next','stop');
         return array(
-            'type'=>in_array($type,$known,true)||WebHookRequest::IsAudioEventType($type)?$type:'other',
+            'widget'=>$widget,
+            'widgetKind'=>$widget&&is_array($args)&&in_array($args[1]??null,array('blinds','lights','music'),true)?$args[1]:'',
+            'widgetCommand'=>$widget&&is_array($args)&&in_array($args[2]??null,$commands,true)?$args[2]:'',
+            'widgetPackage'=>in_array($package,WebHookRequest::WIDGET_PACKAGES,true)?$package:'',
+            'type'=>in_array($type,$known,true)||WebHookRequest::IsAudioEventType($type)||in_array($type,WebHookRequest::WIDGET_LIFECYCLE_TYPES,true)?$type:'other',
             'intent'=>self::Name($data['request']['intent']['name']??null),
             'session'=>isset($data['session']['sessionId']),
             'device'=>isset($data['context']['System']['device']['deviceId']),

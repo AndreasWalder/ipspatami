@@ -69,6 +69,105 @@ class WebHookRequest extends Request
         'PlaybackController.PlayCommandIssued'
     );
 
+    /** Dedicated allowlist for the IAH widget protocol. No arbitrary APL event or intent is redirected. */
+    const WIDGET_LIFECYCLE_TYPES = array(
+        'Alexa.DataStore.PackageManager.UsagesInstalled',
+        'Alexa.DataStore.PackageManager.UsagesRemoved',
+        'Alexa.DataStore.PackageManager.UpdateRequest',
+        'Alexa.DataStore.PackageManager.InstallationError',
+        'Alexa.DataStore.DataStoreError'
+    );
+    const WIDGET_PACKAGES = array('IAHJalousien','IAHLicht','IAHHausmusik');
+
+    public static function IsWidgetEnvelope(array $data)
+    {
+        $request=$data['request']??array();
+        if (!is_array($request)) return false;
+        $type=$request['type']??null;
+        $args=$request['arguments']??null;
+        return in_array($type,self::WIDGET_LIFECYCLE_TYPES,true)
+            || ($type===self::TYPE_APL_USER_EVENT && is_array($args) && ($args[0]??null)==='iahWidgetV1');
+    }
+
+    private $widgetActionScriptId=0;
+
+    /** Trusted server-side provenance, set only while executing the verified configured widget handler. */
+    public function GetWidgetActionScriptId()
+    {
+        return $this->widgetActionScriptId;
+    }
+
+    public function Process()
+    {
+        if (!self::IsWidgetEnvelope($this->data)) return parent::Process();
+        if (!method_exists($this->io,'IsGatewaySignatureVerified') || !$this->io->IsGatewaySignatureVerified()
+            || !GatewayDiagnostics::MatchesIdentity($this->data,$this->io->GetAllowedApplicationId(),$this->io->GetAllowedUserId(),true))
+            throw new \RuntimeException('widget_request_not_verified');
+        $id=$this->io->GetWidgetEventIntentId();
+        if (!$id) return Response::Create()->AsAudioEventResponse();
+        $request=$this->data['request'];
+        $type=$request['type'];
+        $requestId=$request['requestId']??null;
+        $device=$this->data['context']['System']['device']['deviceId']??null;
+        if (($this->data['version']??null)!=='1.0'||!is_string($requestId)||$requestId===''||strlen($requestId)>512
+            ||preg_match('/[\x00-\x20\x7f]/',$requestId)
+            ||!AudioRequestVerifier::FreshTimestamp($request['timestamp']??null,time())
+            ||!is_string($device)||!str_starts_with($device,'amzn1.ask.device.')||strlen($device)<=strlen('amzn1.ask.device.')||strlen($device)>2048)
+            throw new \UnexpectedValueException('widget_envelope_invalid');
+        $this->requestId=$requestId;
+        $this->requestType=$type;
+        $this->deviceId=$device;
+        if (isset($this->data['session']['sessionId'])) parent::ValidateSessionId();
+        else $this->sessionId=null;
+        $standard=false;
+        if ($type===self::TYPE_APL_USER_EVENT) {
+            $args=$request['arguments'];
+            if (array_values($args)!==$args||!in_array($args[1]??null,array('blinds','lights','music'),true))
+                throw new \UnexpectedValueException('widget_arguments_invalid');
+            $cmd=$args[2]??null;$kind=$args[1];
+            if (in_array($cmd,array('pair','refresh'),true)&&count($args)===3) {
+                $standard=$cmd==='pair';
+            } elseif ($kind==='music'&&count($args)===3&&in_array($cmd,array('open','pause','resume','previous','next','stop'),true)) {
+                if ($this->sessionId===null) throw new \UnexpectedValueException('widget_music_requires_session');
+                $standard=true;
+            } elseif ($kind!=='music'&&$cmd==='rule'&&count($args)===6&&is_string($args[3])
+                &&in_array($args[3],array('OG','EG','KG','ALL','MODE'),true)&&in_array($args[4],array(0,1,2),true)
+                &&is_string($args[5])&&preg_match('/^[a-f0-9]{64}$/D',$args[5])) {
+                // All command and hash checks are repeated by the actual home module.
+                $standard=false;
+            } else throw new \UnexpectedValueException('widget_arguments_invalid');
+        } elseif ($type!=='Alexa.DataStore.DataStoreError') {
+            $package=$request['payload']['packageId']??$request['packageId']??null;
+            if (!in_array($package,self::WIDGET_PACKAGES,true))
+                throw new \UnexpectedValueException('widget_package_not_allowed');
+        }
+        if ($standard&&$this->sessionId!==null&&is_string($request['locale']??null)&&$request['locale']!=='') $this->ValidateLocale();
+        // Verify the exact selected active script intent on this gateway, never a request-supplied ID.
+        $intent=InstanceIntent::CreateByInstanceId($this->io,$id);
+        $instance=\Patami\IPS\System\IPS::GetInstance($id);
+        $mode=(int)\Patami\IPS\System\IPS::GetProperty($id,'IntentType');
+        $script=(int)\Patami\IPS\System\IPS::GetProperty($id,'Patami_IPS_Services_Alexa_Skills_Custom_Intents_Custom_ScriptIntent_ScriptID');
+        if ((int)($instance['InstanceStatus']??0)!==102||$mode!==1||$script<=0||!\Patami\IPS\System\IPS::ScriptExists($script))
+            throw new \UnexpectedValueException('widget_intent_not_ready');
+        $this->LoadSessionAttributes();
+        $this->LoadAplUserEvent();
+        $this->intentStack[]=$intent->GetName();
+        $this->io->RecordGatewayRoute('widget_event',$intent->GetName(),$id);
+        $this->widgetActionScriptId=$script;
+        $this->isProcessing=true;
+        try {
+            $response=$intent->Execute($this);
+            // Lifecycle callbacks and INLINE actions are silent. No session ID is invented.
+            if (!$standard||$this->sessionId===null||$response===null)
+                return Response::Create()->AsAudioEventResponse();
+            if (!$response instanceof Response) throw new \UnexpectedValueException('widget_response_invalid');
+            return $response;
+        } finally {
+            $this->isProcessing=false;
+            $this->widgetActionScriptId=0;
+        }
+    }
+
     public static function IsAudioEventType($type)
     {
         return in_array($type, self::AUDIO_EVENT_TYPES, true);
