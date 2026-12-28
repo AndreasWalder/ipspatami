@@ -70,6 +70,8 @@ namespace {
         $r=new \ReflectionMethod($m,$name);
         check((string)$r->getParameters()[0]->getType()==='string'&&(string)$r->getParameters()[1]->getType()==='string',$name.' scalar export');
     }
+    $intent=file_get_contents(__DIR__.'/../Alexa Custom Skill Intent/module.php');
+    check(str_contains($intent,'public function Execute(string $ticket)'),'intent execution public argument is string');
     // Scan ALL shipped concrete modules and inherited module source classes for omitted parameter types.
     $files=['Alexa Custom Skill Intent/module.php','Alexa Custom Skill WebHook/module.php','Alexa System Info Demo Skill/module.php','Auto Switch/module.php','Framework/module.php','Object Group/module.php','Scene Switcher/module.php','Split RGB/module.php','libs/Patami/IPS/IO/IOModule.php','libs/Patami/IPS/IO/WebHookIOModule.php','libs/Patami/IPS/IO/WebOAuthIOModule.php','libs/Patami/IPS/Modules/Module.php','libs/Patami/IPS/Modules/SingletonModule.php','libs/Patami/IPS/Services/Alexa/Skills/Custom/IOModuleTrait.php','libs/Patami/IPS/Services/Alexa/Skills/Custom/WebHookIOModule.php','libs/Patami/IPS/Services/Alexa/Skills/Custom/WebOAuthIOModule.php'];
     $kernelHooks=['__construct','RequestAction','MessageSink','ReceiveData','ForwardData'];

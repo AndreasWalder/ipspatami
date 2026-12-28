@@ -161,3 +161,23 @@ an intent, read a real Alexa request, or actuate devices. The diagnostic result
 shared_runtime means the kernel wrappers share the local PHP registry during
 the probe. No credentials or capability tokens are exposed. A future transition
 requires separate validation of the live signed Alexa widget and voice paths.
+
+
+### 3.7 Build 5 — scalar Alexa execution bridge
+
+After a passive probe on the physical Symcon server reported shared_runtime,
+the remaining ACSIntent_Execute PHP-object parameter is replaced by a string.
+InstanceIntent now creates a cryptographically random, 15-second, one-time
+capability in a PHP request-local registry, tied to the exact intent instance,
+its parent WebHook ID and the original WebHookRequest. The receiving module
+consumes the capability before performing an action. Invalid, foreign, expired,
+replayed or unclaimed capabilities fail closed; no automatic retry or alternative
+action runs. Entries are cleared even on exceptions. Neither the capability nor
+the request data is persisted, serialized, sent to Alexa or added to diagnostics.
+All existing request identity, signature, widget provenance, audio response,
+session handling and configured intent/action routing remain in place.
+Direct calls to ACSIntent_Execute with an object are intentionally no longer
+supported; module SDK InstanceIntent is the supported internal execution path.
+The prior passive probe remains available. No Amazon model or Echo/widget
+reconfiguration is required for the library update. Validate on a live Echo
+with a read-only voice query, widget refresh and an existing music control.

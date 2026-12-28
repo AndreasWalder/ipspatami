@@ -20,7 +20,7 @@ jobs:
           extensions: openssl, curl
       - name: Syntax check changed SDK classes
         run: |
-          for f in Request WebHookRequest Response IOModuleTrait WebHookIOModule AudioRequestVerifier GatewayDiagnostics Intent IntentBridgeProbe IntentContainerInterface ModuleIntent Intents/ScriptIntent; do
+          for f in Request WebHookRequest Response IOModuleTrait WebHookIOModule AudioRequestVerifier GatewayDiagnostics Intent IntentBridgeProbe IntentExecutionBridge InstanceIntent IntentContainerInterface ModuleIntent Intents/ScriptIntent; do
             php -l "libs/Patami/IPS/Services/Alexa/Skills/Custom/$f.php" || exit 1
           done
           php -l tests/audio-callbacks.php
