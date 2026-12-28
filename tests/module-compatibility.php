@@ -1,0 +1,66 @@
+<?php
+/** SPDX-License-Identifier: GPL-2.0-or-later
+ * Offline tests for legacy IPSModule visibility and behavior.
+ */
+namespace Patami\IPS\System {
+    class IPS {
+        public static $names=[];
+        public static function SetName($id,$name){self::$names[$id]=$name;}
+    }
+}
+namespace {
+    // Official SymconStubs IPSModule exposes these methods as protected, with untyped legacy arguments.
+    class IPSModule {
+        public $registered=[];
+        public $sent=[];
+        protected function RegisterVariableBoolean($ident,$name,$profile='',$position=0){return $this->register('bool',$ident,$name,$profile,$position);}
+        protected function RegisterVariableFloat($ident,$name,$profile='',$position=0){return $this->register('float',$ident,$name,$profile,$position);}
+        protected function RegisterVariableInteger($ident,$name,$profile='',$position=0){return $this->register('int',$ident,$name,$profile,$position);}
+        protected function RegisterVariableString($ident,$name,$profile='',$position=0){return $this->register('string',$ident,$name,$profile,$position);}
+        private function register($type,$ident,$name,$profile,$position){
+            $id=count($this->registered)+100;$this->registered[$id]=[$type,$ident,$name,$profile,$position];return $id;
+        }
+        protected function SendDataToParent($data){$this->sent[]=['parent',json_decode($data,true)];return 'ok';}
+        protected function SendDataToChildren($data){$this->sent[]=['children',json_decode($data,true)];}
+    }
+    spl_autoload_register(function($class){
+        $p=__DIR__.'/../libs/'.str_replace('\\','/',$class).'.php';
+        if(is_file($p))require $p;
+    });
+    class CompatModule extends \Patami\IPS\Modules\Module {
+        public function __construct(){}
+        public function exercise(){
+            return [
+                $this->RegisterVariableBooleanEx('B','Bool','~Switch',1),
+                $this->RegisterVariableFloatEx('F','Float','~Temperature',2),
+                $this->RegisterVariableIntegerEx('I','Integer',['PRESENTATION'=>'demo'],3),
+                $this->RegisterVariableStringEx('S','String','',4),
+                $this->SendEncodedDataToParent('test',['v'=>1]),
+                $this->SendEncodedDataToChildren('test',['v'=>2])
+            ];
+        }
+    }
+    function check($ok,$label){if(!$ok)throw new \RuntimeException('FAIL: '.$label);}
+    $m=new CompatModule();
+    foreach(['Boolean','Float','Integer','String'] as $type){
+        foreach(['','Ex'] as $suffix){
+            $name='RegisterVariable'.$type.$suffix;
+            check((new \ReflectionMethod($m,$name))->isProtected(),$name.' is internal, not reflected into Symcon function registry');
+        }
+    }
+    foreach(['SendEncodedDataToParent','SendEncodedDataToChildren'] as $name){
+        check((new \ReflectionMethod($m,$name))->isProtected(),$name.' accepts arrays internally');
+    }
+    check($m->exercise()===[100,101,102,103,'ok',null],'all internal helpers preserve return values');
+    check($m->registered[102]===['int','I','Integer',['PRESENTATION'=>'demo'],3],'new presentations remain supported without narrowing inherited signature');
+    check(\Patami\IPS\System\IPS::$names===[100=>'Bool',101=>'Float',102=>'Integer',103=>'String'],'Ex helpers still rename variables');
+    check($m->sent===[['parent',['v'=>1,'DataID'=>'test']],['children',['v'=>2,'DataID'=>'test']]],'internal data flow unchanged');
+    // Both invalid Object Group rule types must continue the surrounding foreach.
+    $group=file_get_contents(__DIR__.'/../Object Group/module.php');
+    check(str_contains($group,'// Unknown reference value: skip the entire rule, not just the switch.'."\n".'                    continue 2;'),'invalid reference skips rule');
+    check(str_contains($group,'// Unknown comparator: skip the entire rule, not just the switch.'."\n".'                    continue 2;'),'invalid comparator skips rule');
+    $rgb=file_get_contents(__DIR__.'/../Split RGB/module.php');
+    check(str_contains($rgb,'public function SetSwitch(bool $status)'),'RGB switch public argument is bool');
+    check(str_contains($rgb,'public function SetColor(int $color)'),'RGB color public argument is int');
+    echo "PASS: internal variable and packet helpers, Object Group rule guards, RGB scalar API\n";
+}

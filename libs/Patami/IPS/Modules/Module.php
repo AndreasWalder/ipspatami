@@ -681,7 +681,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/senddatatoparent/
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/forwarddata/
      */
-    public function SendEncodedDataToParent($dataId, $data)
+    protected function SendEncodedDataToParent($dataId, $data)
     {
         // Return if the data is not an array
         if (! is_array($data)) {
@@ -702,7 +702,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/senddatatochildren/
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/receivedata/
      */
-    public function SendEncodedDataToChildren($dataId, $data)
+    protected function SendEncodedDataToChildren($dataId, $data)
     {
         // Return if the data is not an array
         if (! is_array($data)) {
@@ -725,7 +725,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registerpropertyboolean/
      */
-    public function RegisterVariableBoolean($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableBoolean($ident, $name, $profile = '', $position = 0)
     {
         /** @noinspection PhpUndefinedClassInspection */
         return parent::RegisterVariableBoolean($ident, $name, $profile, $position);
@@ -742,7 +742,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registerpropertyboolean/
      */
-    public function RegisterVariableBooleanEx($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableBooleanEx($ident, $name, $profile = '', $position = 0)
     {
         // Register the variable
         $variableId = $this->RegisterVariableBoolean($ident, $name, $profile, $position);
@@ -765,7 +765,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registerpropertyfloat/
      */
-    public function RegisterVariableFloat($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableFloat($ident, $name, $profile = '', $position = 0)
     {
         /** @noinspection PhpUndefinedClassInspection */
         return parent::RegisterVariableFloat($ident, $name, $profile, $position);
@@ -782,7 +782,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registerpropertyfloat/
      */
-    public function RegisterVariableFloatEx($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableFloatEx($ident, $name, $profile = '', $position = 0)
     {
         // Register the variable
         $variableId = $this->RegisterVariableFloat($ident, $name, $profile, $position);
@@ -805,7 +805,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registerpropertyinteger/
      */
-    public function RegisterVariableInteger($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableInteger($ident, $name, $profile = '', $position = 0)
     {
         /** @noinspection PhpUndefinedClassInspection */
         return parent::RegisterVariableInteger($ident, $name, $profile, $position);
@@ -822,7 +822,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registerpropertyinteger/
      */
-    public function RegisterVariableIntegerEx($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableIntegerEx($ident, $name, $profile = '', $position = 0)
     {
         // Register the variable
         $variableId = $this->RegisterVariableInteger($ident, $name, $profile, $position);
@@ -845,7 +845,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registervariablestring/
      */
-    public function RegisterVariableString($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableString($ident, $name, $profile = '', $position = 0)
     {
         /** @noinspection PhpUndefinedClassInspection */
         return parent::RegisterVariableString($ident, $name, $profile, $position);
@@ -862,7 +862,7 @@ abstract class Module extends \IPSModule implements DebugInterface
      * @return int IPS object ID of the new status variable.
      * @link https://www.symcon.de/service/dokumentation/entwicklerbereich/sdk-tools/sdk-php/module/registervariablestring/
      */
-    public function RegisterVariableStringEx($ident, $name, $profile = '', $position = 0)
+    protected function RegisterVariableStringEx($ident, $name, $profile = '', $position = 0)
     {
         // Register the variable
         $variableId = $this->RegisterVariableString($ident, $name, $profile, $position);

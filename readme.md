@@ -120,3 +120,11 @@ offen gehalten werden.
 ### 3.7 — verified Alexa house-widget callback routing
 
 Choose **Alexa – optionale Erweiterungen → Haus-Widget-Ereignis-Intent** on the Alexa Custom Skill WebHook instance. Select the existing GetHaus/custom script intent associated with the same WebHook and the actual IPSAlexaHaussteuerung Action script. 0 disables the route. The gateway validates Skill and User IDs from context, matching copies, fresh signed HTTP body and device ID; package/event allowlists and local script ownership are applied. A widget callback does not need a synthetic session. Lifecycle and INLINE responses are silent; a real STANDARD pair session may respond. Existing voice and audio routes are unchanged and widget commands remain subject to the house module's independent device and action permissions. The gateway diagnosis exposes the widget event and configured intent, not raw request IDs or credentials. Verify configuration on the physical Echo after installing the update.
+
+
+### 3.7 Build 2 — PHP/Symcon compatibility hotfix
+
+- Alexa WebHook debug defaults to redacted during loading and reflection. The instance-only raw debug preference is read only during live HTTP handling and reset in a finally block. No change to signed widget/audio dispatch, selected intent, or existing approval.
+- The eight variable registration helpers and two encoded data helpers are protected, not automatically exported as module-prefix script functions. Their internal calls, name updates and profile/presentation handling are unchanged. External scripts that previously depended on these internal helper names should use the supported Symcon APIs instead.
+- Object Group invalid rule value/comparison skips the whole rule and does not fall through. Split RGB SetSwitch/SetColor use boolean/integer public script arguments to match the actual driver calls.
+- Added PHP 8.3/8.4 reload-debug, internal helper and lint regressions. Legacy public SDK interfaces outside the reported warnings are unchanged.

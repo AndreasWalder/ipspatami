@@ -500,7 +500,7 @@ class PatamiSplitRGB extends Module
      * Sets the status of the RGB lamp.
      * @param bool $status New status. True to switch on, false to switch off.
      */
-    public function SetSwitch($status)
+    public function SetSwitch(bool $status)
     {
         // Load the drivers
         $drivers = $this->GetCachedDrivers();
@@ -535,9 +535,9 @@ class PatamiSplitRGB extends Module
 
     /**
      * Sets the new color of the instance.
-     * @param int|Color $color New color.
+     * @param int $color New RGB color (0xRRGGBB).
      */
-    public function SetColor($color)
+    public function SetColor(int $color)
     {
         // Load the drivers
         $drivers = $this->GetCachedDrivers();
