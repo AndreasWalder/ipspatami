@@ -17,10 +17,11 @@ namespace Patami\IPS\IO {
         public $liveDebugInput = '';
         public $throwDuringDispatch = false;
         public function GetId() { return $this->InstanceID; }
-        public function Debug($tag, $message, array $data = null) {
+        public function Debug(string $tag, string $message, array $data = null) {
             $this->debug[] = [$tag,$message,$data];
             return $this;
         }
+        protected function DebugValue($tag,$message,array $data=null) { return $this->Debug((string)$tag,is_string($message)?$message:serialize($message),$data); }
         public function Create() {}
         public function RegisterPropertyBoolean($n,$v) { $this->properties[$n]=$v; }
         public function RegisterPropertyInteger($n,$v) { $this->properties[$n]=$v; }
@@ -95,6 +96,11 @@ namespace {
         public function Form() { return $this->GetConfigurationFormData(); }
         public function DispatchHTTP() { return $this->ProcessData(); }
         public function GetLocale() { return 'de-DE'; }
+    }
+    function IPS_InstanceExists(int $id): bool { return $id===7; }
+    function IPS_GetConfiguration(int $id): string {
+        if (!empty($GLOBALS['unavailableConfig'])) return '{}';
+        return json_encode($GLOBALS['gateway']->properties??[]);
     }
     function ACSIntent_GetParentId($id) { return in_array($id,[42,44],true) ? 7 : 99; }
     function ACSIntent_GetIntentName($id) { return $id===44 ? 'AMAZON.NextIntent' : 'GetHaus'; }
@@ -226,7 +232,9 @@ namespace {
     $gateway->instanceInterfaceAvailable=true;
     $gateway->liveDebugInput=json_encode($bad);
     $gateway->properties['ProtectGatewayDebug']=false;
+    $before=$gateway->booleanReads;
     $gateway->DispatchHTTP();
+    check($gateway->booleanReads===$before,'live debug preference is read without InstanceInterface');
     check(str_contains(json_encode(end($gateway->debug)),'test-user'),'explicit local raw debug applies only in live request');
     $gateway->Debug('Incoming Request Data',json_encode($bad));
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'debug restored to protected after live request');
@@ -235,10 +243,14 @@ namespace {
     $gateway->throwDuringDispatch=false;
     $gateway->Debug('Incoming Request Data',json_encode($bad));
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'debug restored to protected after exception');
+    $GLOBALS['unavailableConfig']=true;
+    $gateway->DispatchHTTP();
+    check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'missing config fails protected even if last live preference was raw');
+    $GLOBALS['unavailableConfig']=false;
     $gateway->properties['ProtectGatewayDebug']=true;
     $gateway->DispatchHTTP();
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'enabled live debug protection retained');
-    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===2,'hotfix build visible in diagnosis');
+    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===3,'hotfix build visible in diagnosis');
     $info=SDK\GatewayDiagnostics::RequestInfo($bad);
     check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
     check(!str_contains(json_encode($info),'test-token'),'no request tokens');

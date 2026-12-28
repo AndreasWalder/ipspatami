@@ -128,3 +128,20 @@ Choose **Alexa – optionale Erweiterungen → Haus-Widget-Ereignis-Intent** on 
 - The eight variable registration helpers and two encoded data helpers are protected, not automatically exported as module-prefix script functions. Their internal calls, name updates and profile/presentation handling are unchanged. External scripts that previously depended on these internal helper names should use the supported Symcon APIs instead.
 - Object Group invalid rule value/comparison skips the whole rule and does not fall through. Split RGB SetSwitch/SetColor use boolean/integer public script arguments to match the actual driver calls.
 - Added PHP 8.3/8.4 reload-debug, internal helper and lint regressions. Legacy public SDK interfaces outside the reported warnings are unchanged.
+
+
+### 3.7 Build 3 — exported PHP signatures across all modules
+
+This update removes untyped scalar parameters from public functions of all eight
+concrete modules and their shared module classes (excluding Symcon's kernel
+hooks). Object Group object IDs, scene names and switch values, Scene Switcher
+indices, Alexa intent names/types, and gateway diagnostic parameters are typed.
+Debug and DebugEx expose string tag/message types; internal mixed debug values are
+serialized before reaching that interface to preserve the original behavior.
+The raw-debug setting is read via the standard instance configuration API only
+during live HTTP processing. Missing/invalid configuration keeps debug protected.
+No changes to sessionless routing, signature verification, widget approval or
+action selection. Older PHP code still loaded in the kernel during a module
+library update may log its previous line numbers; check only fresh events after
+the new build is active. Tests exercise all public signatures, mixed debug,
+loading without the instance interface, and the existing audio/widget routes.

@@ -13,6 +13,8 @@ namespace {
     class IPSModule {
         public $registered=[];
         public $sent=[];
+        public $debugRecords=[];
+        protected function SendDebug($tag,$message,$format){$this->debugRecords[]=[$tag,$message,$format];}
         protected function RegisterVariableBoolean($ident,$name,$profile='',$position=0){return $this->register('bool',$ident,$name,$profile,$position);}
         protected function RegisterVariableFloat($ident,$name,$profile='',$position=0){return $this->register('float',$ident,$name,$profile,$position);}
         protected function RegisterVariableInteger($ident,$name,$profile='',$position=0){return $this->register('int',$ident,$name,$profile,$position);}
@@ -29,6 +31,7 @@ namespace {
     });
     class CompatModule extends \Patami\IPS\Modules\Module {
         public function __construct(){}
+        public function exerciseDebug(){return $this->DebugValue(123,['a'=>true]);}
         public function exercise(){
             return [
                 $this->RegisterVariableBooleanEx('B','Bool','~Switch',1),
@@ -62,5 +65,24 @@ namespace {
     $rgb=file_get_contents(__DIR__.'/../Split RGB/module.php');
     check(str_contains($rgb,'public function SetSwitch(bool $status)'),'RGB switch public argument is bool');
     check(str_contains($rgb,'public function SetColor(int $color)'),'RGB color public argument is int');
-    echo "PASS: internal variable and packet helpers, Object Group rule guards, RGB scalar API\n";
+    check($m->exerciseDebug()===$m&&$m->debugRecords===[['123',serialize(['a'=>true]),0]],'mixed debug value preserved through typed public API');
+    foreach(['Debug','DebugEx'] as $name){
+        $r=new \ReflectionMethod($m,$name);
+        check((string)$r->getParameters()[0]->getType()==='string'&&(string)$r->getParameters()[1]->getType()==='string',$name.' scalar export');
+    }
+    // Scan ALL shipped concrete modules and inherited module source classes for omitted parameter types.
+    $files=['Alexa Custom Skill Intent/module.php','Alexa Custom Skill WebHook/module.php','Alexa System Info Demo Skill/module.php','Auto Switch/module.php','Framework/module.php','Object Group/module.php','Scene Switcher/module.php','Split RGB/module.php','libs/Patami/IPS/IO/IOModule.php','libs/Patami/IPS/IO/WebHookIOModule.php','libs/Patami/IPS/IO/WebOAuthIOModule.php','libs/Patami/IPS/Modules/Module.php','libs/Patami/IPS/Modules/SingletonModule.php','libs/Patami/IPS/Services/Alexa/Skills/Custom/IOModuleTrait.php','libs/Patami/IPS/Services/Alexa/Skills/Custom/WebHookIOModule.php','libs/Patami/IPS/Services/Alexa/Skills/Custom/WebOAuthIOModule.php'];
+    $kernelHooks=['__construct','RequestAction','MessageSink','ReceiveData','ForwardData'];
+    foreach($files as $file){
+        $source=file_get_contents(__DIR__.'/../'.$file);
+        preg_match_all('/\bpublic\s+function\s+(\w+)\s*\(([^)]*)\)/',$source,$methods,PREG_SET_ORDER);
+        foreach($methods as $method){
+            if(in_array($method[1],$kernelHooks,true))continue;
+            foreach(explode(',',$method[2]) as $parameter){
+                if(trim($parameter)==='')continue;
+                check(!preg_match('/^\s*\$/',$parameter),$file.'::'.$method[1].' untyped public parameter '.$parameter);
+            }
+        }
+    }
+    echo "PASS: internal helpers, mixed debug, Object Group guards, all eight module public signatures\n";
 }

@@ -127,7 +127,7 @@ abstract class Request implements LocaleInterface, DebugInterface
     public function Debug($tag, $message, array $data = null)
     {
         // Forward debugging to the IO
-        $this->io->Debug($tag, $message, $data);
+        $this->io->Debug((string)$tag, is_string($message)?$message:serialize($message), $data);
 
         // Enable fluent interface
         return $this;

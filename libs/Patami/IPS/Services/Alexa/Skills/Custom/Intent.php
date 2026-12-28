@@ -172,7 +172,7 @@ abstract class Intent implements IntentInterface, DebugInterface
     public function Debug($tag, $message, array $data = null)
     {
         // Forward debugging to the debug target
-        $this->debugTarget->Debug($tag, $message, $data);
+        $this->debugTarget->Debug((string)$tag, is_string($message)?$message:serialize($message), $data);
 
         // Enable fluent interface
         return $this;

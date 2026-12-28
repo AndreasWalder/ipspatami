@@ -430,9 +430,9 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
         // Validate the WebHook instance
         /** @noinspection PhpUndefinedFieldInspection */
         $webHookId = @IPS::GetInstance($this->InstanceID)['ConnectionID'];
-        $this->Debug('WebHook Instance', $webHookId);
+        $this->DebugValue('WebHook Instance', $webHookId);
         if (!$webHookId) {
-            $this->Debug('WebHook Validation', 'WebHook is invalid');
+            $this->DebugValue('WebHook Validation', 'WebHook is invalid');
             /** @noinspection PhpUndefinedMethodInspection */
             $this->SetStatus(self::STATUS_ERROR_WEBHOOK_INVALID);
             /** @noinspection PhpUndefinedMethodInspection */
@@ -442,11 +442,11 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
 
         // Validate the intent name
         $name = $this->GetIntentName();
-        $this->Debug('Intent Name', $name);
+        $this->DebugValue('Intent Name', $name);
         $name = strtolower($name);
         if ($this->HasCustomIntentName()) {
             if (!preg_match('/^[a-z]+$/', $name)) {
-                $this->Debug('Intent Name Validation', 'Name is invalid');
+                $this->DebugValue('Intent Name Validation', 'Name is invalid');
                 /** @noinspection PhpUndefinedMethodInspection */
                 $this->SetStatus(self::STATUS_ERROR_INTENT_NAME_INVALID);
                 /** @noinspection PhpUndefinedMethodInspection */
@@ -454,7 +454,7 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
                 return;
             }
         }
-        $this->Debug('Intent Name Validation', 'Name is valid');
+        $this->DebugValue('Intent Name Validation', 'Name is valid');
 
         // Check if other instances that share the same WebHook (= skill) use the same intent name
         $instanceIds = IPS::GetInstanceListByModuleId('{F14921A2-405D-4576-A389-95FB9A5CD730}');
@@ -481,7 +481,7 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
             }
             /** @noinspection PhpUndefinedFunctionInspection */
             if ($name == strtolower($otherName)) {
-                $this->Debug('Intent Name Validation', sprintf('Duplicate name (other instance ID is %d)', $instanceId));
+                $this->DebugValue('Intent Name Validation', sprintf('Duplicate name (other instance ID is %d)', $instanceId));
                 /** @noinspection PhpUndefinedMethodInspection */
                 $this->SetStatus(self::STATUS_ERROR_DUPLICATE_INTENT_NAME);
                 /** @noinspection PhpUndefinedMethodInspection */
@@ -489,7 +489,7 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
                 return;
             }
         }
-        $this->Debug('Intent Name Validation', 'Name is unique');
+        $this->DebugValue('Intent Name Validation', 'Name is unique');
 
         // Set the intent name as summary info
         /** @noinspection PhpUndefinedMethodInspection */
@@ -530,7 +530,7 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
      * Sets the intent name and saves the configuration.
      * @param string $name Intent name.
      */
-    public function SetIntentName($name)
+    public function SetIntentName(string $name)
     {
         $validStandardIntents = array(
             self::AMAZONCancelIntent,
@@ -591,7 +591,7 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
      * Sets the intent type and saves the configuration.
      * @param int $intentType New intent type.
      */
-    public function SetIntentType($intentType)
+    public function SetIntentType(int $intentType)
     {
         // Set the action
         /** @noinspection PhpUndefinedFieldInspection */
@@ -676,7 +676,7 @@ class AlexaCustomSkillIntent extends Module implements IntentContainerInterface
      * @param string $name Name of the configuration property.
      * @return mixed Value of the configuration property.
      */
-    public function ReadIntentProperty(ModuleIntent $intent, $name)
+    public function ReadIntentProperty(ModuleIntent $intent, string $name)
     {
         // Get the property name
         $propertyName = $this->GetTranslatedPropertyName(get_class($intent), $name);

@@ -765,17 +765,17 @@ class PatamiFramework extends SingletonModule
                 $lib->Update();
                 // Reload the library information
                 $lib = Library::Create(Framework::FRAMEWORK_MODULE_KEY);
-                $this->Debug($tag, sprintf('Updated to version %s commit %s', $lib->GetVersion(), $lib->GetCommit()));
+                $this->DebugValue($tag, sprintf('Updated to version %s commit %s', $lib->GetVersion(), $lib->GetCommit()));
                 // Output the result message
                 echo Translator::Get('patami.patamiframework.form.actions.update_framework.updated');
             } catch (LibraryUpdateFailedException $e) {
-                $this->Debug($tag, 'Updated failed');
+                $this->DebugValue($tag, 'Updated failed');
                 // Output the result message
                 echo Translator::Get('patami.patamiframework.form.actions.update_framework.failed');
             }
         } else {
             // No update available
-            $this->Debug($tag, 'No update available');
+            $this->DebugValue($tag, 'No update available');
             // Output the result message
             echo Translator::Get('patami.patamiframework.form.actions.update_framework.uptodate');
         }
@@ -1109,7 +1109,7 @@ class PatamiFramework extends SingletonModule
     public function UpdateIPSLiveStatus()
     {
         // Log the invocation
-        $this->Debug('IPS Live Status', 'Updating status variables');
+        $this->DebugValue('IPS Live Status', 'Updating status variables');
 
         // Get the instance
         $instance = Framework::GetInstance();
@@ -1162,7 +1162,7 @@ class PatamiFramework extends SingletonModule
     public function UpdateIPSConnectStatus()
     {
         // Log the invocation
-        $this->Debug('IPS Connect Status', 'Updating status variables');
+        $this->DebugValue('IPS Connect Status', 'Updating status variables');
 
         // Get the instance
         $instance = Framework::GetInstance();
@@ -1183,7 +1183,7 @@ class PatamiFramework extends SingletonModule
     public function UpdateIPSObjectCounts()
     {
         // Log the invocation
-        $this->Debug('IPS Object Counts', 'Updating status variables');
+        $this->DebugValue('IPS Object Counts', 'Updating status variables');
 
         // Get the instance
         $instance = Framework::GetInstance();
@@ -1257,7 +1257,7 @@ class PatamiFramework extends SingletonModule
     public function UpdatePublicIP()
     {
         // Log the invocation
-        $this->Debug('Public IP', 'Updating status variables');
+        $this->DebugValue('Public IP', 'Updating status variables');
 
         // Get the instance
         $instance = Framework::GetInstance();

@@ -252,27 +252,27 @@ class PatamiSceneSwitcher extends Module
                 $this->ListenForInstanceReloads($pogInstanceId);
                 // Get the instance object
                 $pogInstance = Objects::GetByID($pogInstanceId);
-                $this->Debug($tag, utf8_decode($pogInstance->GetLocation()));
+                $this->DebugValue($tag, utf8_decode($pogInstance->GetLocation()));
                 // Check if it is an instance
                 if (! $pogInstance instanceof Instance) {
-                    $this->Debug($tag, 'The instance is not an IPS instance');
+                    $this->DebugValue($tag, 'The instance is not an IPS instance');
                     throw new ModuleException('', self::STATUS_ERROR_POG_INSTANCE_INVALID);
                 }
                 // Check if it is a POG instance
                 $pogInstanceModuleId = $pogInstance->GetModuleId();
                 if ($pogInstanceModuleId != '{ED1BD621-3BA5-48C1-A016-33E6AECA12F2}') {
-                    $this->Debug($tag, 'The instance is not a Patami Object Group instance');
+                    $this->DebugValue($tag, 'The instance is not a Patami Object Group instance');
                     throw new ModuleException('', self::STATUS_ERROR_POG_INSTANCE_INVALID);
                 }
                 // Check if the mode is scene
                 /** @noinspection PhpUndefinedFunctionInspection */
                 $pogInstanceMode = @POG_GetMode($pogInstanceId);
                 if ($pogInstanceMode != 2) {
-                    $this->Debug($tag, 'The instance is not in "scene" mode');
+                    $this->DebugValue($tag, 'The instance is not in "scene" mode');
                     throw new ModuleException('', self::STATUS_ERROR_POG_INSTANCE_INVALID);
                 }
             } else {
-                $this->Debug($tag, 'Not configured');
+                $this->DebugValue($tag, 'Not configured');
                 throw new ModuleException('', self::STATUS_ERROR_POG_INSTANCE_INVALID);
             }
 
@@ -283,18 +283,18 @@ class PatamiSceneSwitcher extends Module
                 $triggerVariableId = $this->GetTriggerVariableId($index);
                 if ($triggerVariableId) {
                     $triggerVariable = Objects::GetByID($triggerVariableId);
-                    $this->Debug($tag, utf8_decode($triggerVariable->GetLocation()));
+                    $this->DebugValue($tag, utf8_decode($triggerVariable->GetLocation()));
                     if (!$triggerVariable instanceof BooleanVariable) {
-                        $this->Debug($tag, 'The variable is not a boolean variable');
+                        $this->DebugValue($tag, 'The variable is not a boolean variable');
                         throw new ModuleException('', self::STATUS_ERROR_TRIGGER_VARIABLE_INVALID);
                     }
                     $configuredTriggers++;
                 } else {
-                    $this->Debug($tag, 'Not configured');
+                    $this->DebugValue($tag, 'Not configured');
                 }
             }
             if ($configuredTriggers == 0) {
-                $this->Debug($tag, 'No trigger variable is configured');
+                $this->DebugValue($tag, 'No trigger variable is configured');
                 throw new ModuleException('', self::STATUS_ERROR_TRIGGER_VARIABLE_INVALID);
             }
 
@@ -346,7 +346,7 @@ class PatamiSceneSwitcher extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Unregistering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Unregistering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->UnregisterMessage($objectId, $messageId);
@@ -358,7 +358,7 @@ class PatamiSceneSwitcher extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Registering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Registering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->RegisterMessage($objectId, $messageId);
@@ -395,7 +395,7 @@ class PatamiSceneSwitcher extends Module
      * @param int $index Index of the trigger variable.
      * @return int IPS object ID of the trigger variable.
      */
-    public function GetTriggerVariableId($index)
+    public function GetTriggerVariableId(int $index)
     {
         // Return the variable ID
         /** @noinspection PhpUndefinedMethodInspection */
@@ -418,7 +418,7 @@ class PatamiSceneSwitcher extends Module
      * @param int $index Index of the scene.
      * @return string Name of the scene.
      */
-    public function GetSceneName($index)
+    public function GetSceneName(int $index)
     {
         // Return the scene name
         /** @noinspection PhpUndefinedMethodInspection */
@@ -464,7 +464,7 @@ class PatamiSceneSwitcher extends Module
                 break;
             default:
                 // Unexpected message received
-                $this->Debug($senderId, sprintf('Unexpected message %d', $messageId));
+                $this->DebugValue($senderId, sprintf('Unexpected message %d', $messageId));
         }
     }
 
@@ -477,7 +477,7 @@ class PatamiSceneSwitcher extends Module
     protected function OnVariableUpdated($objectId, $newValue, $oldValue)
     {
         // Log the event
-        $this->Debug($objectId, sprintf('Monitored variable updated (%s => %s)', serialize($oldValue), serialize($newValue)));
+        $this->DebugValue($objectId, sprintf('Monitored variable updated (%s => %s)', serialize($oldValue), serialize($newValue)));
 
         if ($newValue) {
             $this->NextScene();
@@ -523,7 +523,7 @@ class PatamiSceneSwitcher extends Module
      * Remembers the index of the current scene.
      * @param int $index Index of the new current scene.
      */
-    public function SetCurrentSceneIndex($index)
+    public function SetCurrentSceneIndex(int $index)
     {
         // Set the current scene index
         /** @noinspection PhpUndefinedMethodInspection */
@@ -543,7 +543,7 @@ class PatamiSceneSwitcher extends Module
 
         // Return if no scenes are configured
         if (is_null($currentIndex)) {
-            $this->Debug($tag, 'No scenes configured');
+            $this->DebugValue($tag, 'No scenes configured');
             return;
         }
 
@@ -556,14 +556,14 @@ class PatamiSceneSwitcher extends Module
             }
             // Break if we reached the current scene
             if ($index == $currentIndex) {
-                $this->Debug($tag, 'Only one scene configured');
+                $this->DebugValue($tag, 'Only one scene configured');
                 return;
             }
             // Get the scene name
             $sceneName = $this->GetSceneName($index);
             // Apply the scene if it is configured
             if ($sceneName != '') {
-                $this->Debug($tag, sprintf('Applying scene "%s"', $sceneName));
+                $this->DebugValue($tag, sprintf('Applying scene "%s"', $sceneName));
                 $this->SetCurrentSceneIndex($index);
                 /** @noinspection PhpUndefinedFunctionInspection */
                 POG_ApplyScene($this->GetPOGInstanceId(), $sceneName);
@@ -587,7 +587,7 @@ class PatamiSceneSwitcher extends Module
 
         // Return if no scenes are configured
         if (is_null($currentIndex)) {
-            $this->Debug($tag, 'No scenes configured');
+            $this->DebugValue($tag, 'No scenes configured');
             return;
         }
 
@@ -600,14 +600,14 @@ class PatamiSceneSwitcher extends Module
             }
             // Break if we reached the current scene
             if ($index == $currentIndex) {
-                $this->Debug($tag, 'Only one scene configured');
+                $this->DebugValue($tag, 'Only one scene configured');
                 return;
             }
             // Get the scene name
             $sceneName = $this->GetSceneName($index);
             // Apply the scene if it is configured
             if ($sceneName != '') {
-                $this->Debug($tag, sprintf('Applying scene "%s"', $sceneName));
+                $this->DebugValue($tag, sprintf('Applying scene "%s"', $sceneName));
                 $this->SetCurrentSceneIndex($index);
                 /** @noinspection PhpUndefinedFunctionInspection */
                 POG_ApplyScene($this->GetPOGInstanceId(), $sceneName);
@@ -630,7 +630,7 @@ class PatamiSceneSwitcher extends Module
 
         // Return if no scenes are configured
         if (is_null($currentIndex)) {
-            $this->Debug($tag, 'No scenes configured');
+            $this->DebugValue($tag, 'No scenes configured');
             return;
         }
 
@@ -641,7 +641,7 @@ class PatamiSceneSwitcher extends Module
             $sceneName = $this->GetSceneName($index);
             // Apply the scene if it is configured
             if ($sceneName != '') {
-                $this->Debug($tag, sprintf('Applying scene "%s"', $sceneName));
+                $this->DebugValue($tag, sprintf('Applying scene "%s"', $sceneName));
                 $this->SetCurrentSceneIndex($index);
                 /** @noinspection PhpUndefinedFunctionInspection */
                 POG_ApplyScene($this->GetPOGInstanceId(), $sceneName);

@@ -936,13 +936,13 @@ class PatamiObjectGroup extends Module
 
             // Check if the list is empty
             if ($objectCount == 0) {
-                $this->Debug('Object Validation', 'The object list is empty');
+                $this->DebugValue('Object Validation', 'The object list is empty');
                 throw new ModuleException('', self::STATUS_ERROR_NO_OBJECT);
             }
 
             // Check if there are duplicate entries
             if (count(array_unique($objectIds)) != $objectCount) {
-                $this->Debug('Object Validation', 'At least one object is duplicate');
+                $this->DebugValue('Object Validation', 'At least one object is duplicate');
                 throw new ModuleException('', self::STATUS_ERROR_INVALID_OBJECT_DUPLICATE);
             }
 
@@ -954,7 +954,7 @@ class PatamiObjectGroup extends Module
                     // Minimum number of objects
                     $minObjectCount = $this->GetStatusMinObjectCount();
                     if ($minObjectCount < 1 || $minObjectCount > $objectCount) {
-                        $this->Debug('Status Validation', 'The minimum number of objects is invalid');
+                        $this->DebugValue('Status Validation', 'The minimum number of objects is invalid');
                         throw new ModuleException('', self::STATUS_ERROR_STATUS_INVALID_MIN_OBJECT_COUNT);
                     }
                 }
@@ -977,12 +977,12 @@ class PatamiObjectGroup extends Module
             foreach ($objectIds as $objectId) {
                 // Check if an object ID has been configured
                 if ($objectId == 0) {
-                    $this->Debug('Object Validation', sprintf('No object specified in entry %d', $index));
+                    $this->DebugValue('Object Validation', sprintf('No object specified in entry %d', $index));
                     throw new ModuleException('', self::STATUS_ERROR_INVALID_OBJECT);
                 }
                 // Check if the object has been added to itself
                 if ($objectId == $this->GetId()) {
-                    $this->Debug('Object Validation', sprintf('Must not add self in entry %d', $index));
+                    $this->DebugValue('Object Validation', sprintf('Must not add self in entry %d', $index));
                     throw new ModuleException('', self::STATUS_ERROR_INVALID_OBJECT_SELF);
                 }
                 // Listen for instance reloads
@@ -992,8 +992,8 @@ class PatamiObjectGroup extends Module
                     /** @var Driver $driver */
                     $driver = Drivers::AutoDetect($objectId, $interfaceName);
                     // Log information about the object
-                    $this->Debug($objectId, sprintf('Name: %s', utf8_decode(IPS::GetLocation($objectId))));
-                    $this->Debug($objectId, sprintf('Driver: %s', $driver->GetName()));
+                    $this->DebugValue($objectId, sprintf('Name: %s', utf8_decode(IPS::GetLocation($objectId))));
+                    $this->DebugValue($objectId, sprintf('Driver: %s', $driver->GetName()));
                     // Remember the driver
                     $drivers[$objectId] = $driver->GetName();
                     // Register message to get notified if the object is being deleted
@@ -1005,7 +1005,7 @@ class PatamiObjectGroup extends Module
                     foreach ($monitoredObjects as $monitoredObject) {
                         $monitoredObjectId = $monitoredObject->GetId();
                         // Log information about the monitored object
-                        $this->Debug($objectId, sprintf(
+                        $this->DebugValue($objectId, sprintf(
                             'Monitored object: %d (%s)',
                             $monitoredObjectId,
                             utf8_decode($monitoredObject->GetLocation())
@@ -1016,11 +1016,11 @@ class PatamiObjectGroup extends Module
                             $addMessage($messages, $monitoredObjectId, VM_UPDATE);
                         } else {
                             // We don't know how to handle this object
-                            $this->Debug($objectId, sprintf('Cannot monitor %d (not supported)', $monitoredObjectId));
+                            $this->DebugValue($objectId, sprintf('Cannot monitor %d (not supported)', $monitoredObjectId));
                         }
                     }
                 } catch (InvalidObjectException $e) {
-                    $this->Debug($objectId, 'No matching driver found');
+                    $this->DebugValue($objectId, 'No matching driver found');
                     throw new ModuleException('', self::STATUS_ERROR_INVALID_OBJECT);
                 }
                 $index++;
@@ -1071,7 +1071,7 @@ class PatamiObjectGroup extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Unregistering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Unregistering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->UnregisterMessage($objectId, $messageId);
@@ -1083,7 +1083,7 @@ class PatamiObjectGroup extends Module
                     $objectId = $data['objectId'];
                     $messageId = $data['messageId'];
                     // Log it
-                    $this->Debug($objectId, sprintf('Registering message %d', $messageId));
+                    $this->DebugValue($objectId, sprintf('Registering message %d', $messageId));
                     // Remove it
                     /** @noinspection PhpUndefinedMethodInspection */
                     $this->RegisterMessage($objectId, $messageId);
@@ -1142,7 +1142,7 @@ class PatamiObjectGroup extends Module
 
         // Check if there are duplicate entries
         if (count(array_unique($ruleNames)) != $ruleCount) {
-            $this->Debug('Value Rule Validation', 'At least one rule name is duplicate');
+            $this->DebugValue('Value Rule Validation', 'At least one rule name is duplicate');
             throw new ModuleException('', self::STATUS_ERROR_INVALID_VALUE_RULE_DUPLICATE);
         }
 
@@ -1218,13 +1218,13 @@ class PatamiObjectGroup extends Module
 
         // Check if the list is empty
         if ($sceneCount == 0) {
-            $this->Debug('Scene Validation', 'The scene list is empty');
+            $this->DebugValue('Scene Validation', 'The scene list is empty');
             throw new ModuleException('', self::STATUS_ERROR_NO_SCENE);
         }
 
         // Check if there are duplicate entries
         if (count(array_unique($sceneNames)) != $sceneCount) {
-            $this->Debug('Scene Validation', 'At least one scene is duplicate');
+            $this->DebugValue('Scene Validation', 'At least one scene is duplicate');
             throw new ModuleException('', self::STATUS_ERROR_INVALID_SCENE_DUPLICATE);
         }
 
@@ -1258,13 +1258,13 @@ class PatamiObjectGroup extends Module
             // Check the switch off scene
             $offSceneName = $this->GetSceneSwitchOffScene();
             if (! in_array($offSceneName, $sceneNames)) {
-                $this->Debug('Switch Off Scene Validation', sprintf('The scene %s is invalid', $offSceneName));
+                $this->DebugValue('Switch Off Scene Validation', sprintf('The scene %s is invalid', $offSceneName));
                 throw new ModuleException('', self::STATUS_ERROR_INVALID_SCENE_SWITCH_OFF);
             }
             // Check the switch on scene
             $onSceneName = $this->GetSceneSwitchOnScene();
             if (! in_array($onSceneName, $sceneNames)) {
-                $this->Debug('Switch On Scene Validation', sprintf('The scene %s is invalid', $onSceneName));
+                $this->DebugValue('Switch On Scene Validation', sprintf('The scene %s is invalid', $onSceneName));
                 throw new ModuleException('', self::STATUS_ERROR_INVALID_SCENE_SWITCH_ON);
             }
             // Check if the alternate switch on scene is enabled
@@ -1272,7 +1272,7 @@ class PatamiObjectGroup extends Module
                 // Check the alternate switch on scene
                 $alternateOnSceneName = $this->GetAlternateSwitchOnScene();
                 if (! in_array($alternateOnSceneName, $sceneNames)) {
-                    $this->Debug('Alternate Switch On Scene Validation', sprintf('The scene %s is invalid', $alternateOnSceneName));
+                    $this->DebugValue('Alternate Switch On Scene Validation', sprintf('The scene %s is invalid', $alternateOnSceneName));
                     throw new ModuleException('', self::STATUS_ERROR_INVALID_SCENE_SWITCH_ON_ALT);
                 }
                 // Check the alternate switch on variable
@@ -1280,11 +1280,11 @@ class PatamiObjectGroup extends Module
                 if ($alternateOnSceneVariableId) {
                     $alternateOnSceneVariable = Objects::GetByID($alternateOnSceneVariableId);
                     if (! $alternateOnSceneVariable instanceof BooleanVariable) {
-                        $this->Debug('Alternate Switch On Scene Validation', 'The variable is invalid');
+                        $this->DebugValue('Alternate Switch On Scene Validation', 'The variable is invalid');
                         throw new ModuleException('', self::STATUS_ERROR_INVALID_SCENE_SWITCH_ON_ALT_VARIABLE_ID);
                     }
                 } else {
-                    $this->Debug('Alternate Switch On Scene Validation', 'The variable is not configured');
+                    $this->DebugValue('Alternate Switch On Scene Validation', 'The variable is not configured');
                     throw new ModuleException('', self::STATUS_ERROR_INVALID_SCENE_SWITCH_ON_ALT_VARIABLE_ID);
                 }
             }
@@ -1467,7 +1467,7 @@ class PatamiObjectGroup extends Module
      * Adds an IPS object ID to the list of configured objects.
      * @param int $id IPS object ID of the object to be added.
      */
-    public function AddObject($id)
+    public function AddObject(int $id)
     {
         // Lock the property
         $semaphore = new Semaphore(sprintf('%d_objects', $this->GetId()));
@@ -1501,7 +1501,7 @@ class PatamiObjectGroup extends Module
      * Removes an IPS object ID from the list of configured objects.
      * @param int $id IPS object ID of the object to be removed.
      */
-    public function DeleteObject($id)
+    public function DeleteObject(int $id)
     {
         // Lock the property
         $semaphore = new Semaphore(sprintf('%d_objects', $this->GetId()));
@@ -1656,7 +1656,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the value rule.
      * @return string IPS object ident of the status variable.
      */
-    public function GetValueRuleValueIdent($name)
+    public function GetValueRuleValueIdent(string $name)
     {
         return sprintf(self::VAR_VALUE_RULE_VALUE_FORMAT, sha1($name));
     }
@@ -1666,7 +1666,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the value rule.
      * @return string IPS object ident of the status variable.
      */
-    public function GetValueRuleInvertedValueIdent($name)
+    public function GetValueRuleInvertedValueIdent(string $name)
     {
         return sprintf(self::VAR_VALUE_RULE_INVERTED_VALUE_FORMAT, sha1($name));
     }
@@ -1676,7 +1676,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the value rule.
      * @return string IPS object ident of the status variable.
      */
-    public function GetValueRuleComparisonValue1Ident($name)
+    public function GetValueRuleComparisonValue1Ident(string $name)
     {
         return sprintf(self::VAR_VALUE_RULE_COMPARISON_VALUE_1_FORMAT, sha1($name));
     }
@@ -1686,7 +1686,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the value rule.
      * @return string IPS object ident of the status variable.
      */
-    public function GetValueRuleComparisonValue2Ident($name)
+    public function GetValueRuleComparisonValue2Ident(string $name)
     {
         return sprintf(self::VAR_VALUE_RULE_COMPARISON_VALUE_2_FORMAT, sha1($name));
     }
@@ -1865,7 +1865,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the scene.
      * @return array State of the objects.
      */
-    public function GetSceneState($name)
+    public function GetSceneState(string $name)
     {
         // Get the scene states
         $scenes = $this->GetSceneStates();
@@ -1932,7 +1932,7 @@ class PatamiObjectGroup extends Module
 
             // Remove the obsolete scene states
             foreach ($obsoleteSceneNames as $sceneName) {
-                $this->Debug('Cleanup', sprintf('Removing obsolete scene state %s', $sceneName));
+                $this->DebugValue('Cleanup', sprintf('Removing obsolete scene state %s', $sceneName));
                 unset($sceneStates[$sceneName]);
             }
 
@@ -1943,7 +1943,7 @@ class PatamiObjectGroup extends Module
             foreach ($sceneStates as $sceneName => &$states) {
                 foreach ($states as $objectId => $state) {
                     if (! in_array($objectId, $objectIds)) {
-                        $this->Debug('Cleanup', sprintf('Removing obsolete object %d from scene %s', $objectId, $sceneName));
+                        $this->DebugValue('Cleanup', sprintf('Removing obsolete object %d from scene %s', $objectId, $sceneName));
                         unset($states[$objectId]);
                     }
                 }
@@ -2008,7 +2008,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the scene.
      * @param array $state State of the objects. Can be array().
      */
-    public function AddScene($name, array $state)
+    public function AddScene(string $name, array $state)
     {
         // Lock the property
         $semaphore = new Semaphore(sprintf('%d_scenes', $this->GetId()));
@@ -2026,8 +2026,8 @@ class PatamiObjectGroup extends Module
                     continue;
                 }
                 // The scene already exists
-                $this->Debug($name, 'Updating scene');
-                $this->Debug($name, serialize($state));
+                $this->DebugValue($name, 'Updating scene');
+                $this->DebugValue($name, serialize($state));
                 // Update the state
                 $this->SetSceneState($name, $state);
                 // Skip forward to the finally block
@@ -2035,8 +2035,8 @@ class PatamiObjectGroup extends Module
             }
 
             // The scene doesn't exist yet
-            $this->Debug($name, 'Adding scene');
-            $this->Debug($name, serialize($state));
+            $this->DebugValue($name, 'Adding scene');
+            $this->DebugValue($name, serialize($state));
 
             // Add a new entry
             $scenes[]['sceneName'] = $name;
@@ -2054,7 +2054,7 @@ class PatamiObjectGroup extends Module
      * Deletes a scene from the list of configured scenes.
      * @param string $name Name of the scene.
      */
-    public function DeleteScene($name)
+    public function DeleteScene(string $name)
     {
         // Lock the property
         $semaphore = new Semaphore(sprintf('%d_scenes', $this->GetId()));
@@ -2089,7 +2089,7 @@ class PatamiObjectGroup extends Module
      * If a scene with that name does not exist yet, it is added.
      * @param string $name Scene name.
      */
-    public function UpdateScene($name)
+    public function UpdateScene(string $name)
     {
         // Add or update the scene with the current state
         $this->AddScene($name, $this->GetState());
@@ -2099,7 +2099,7 @@ class PatamiObjectGroup extends Module
      * Updates the saved state of a scene with the current states of the objects from the configuration form.
      * @param string $name Scene name.
      */
-    public function UpdateSceneAction($name)
+    public function UpdateSceneAction(string $name)
     {
         // Check if the scene name is empty
         if ($name == '') {
@@ -2119,14 +2119,14 @@ class PatamiObjectGroup extends Module
      * @param string $name Scene name.
      * @return bool True if the scene was successfully applied.
      */
-    public function ApplyScene($name)
+    public function ApplyScene(string $name)
     {
         // Get the scene state
         $state = $this->GetSceneState($name);
 
         // Return false if the scene was not found
         if (is_null($state)) {
-            $this->Debug($name, 'Scene not found');
+            $this->DebugValue($name, 'Scene not found');
             return false;
         }
 
@@ -2143,7 +2143,7 @@ class PatamiObjectGroup extends Module
         }
 
         // Apply the scene and return the result
-        $this->Debug($name, 'Applying scene');
+        $this->DebugValue($name, 'Applying scene');
         return $this->SetState($state);
     }
 
@@ -2151,7 +2151,7 @@ class PatamiObjectGroup extends Module
      * Applies a scene from the configuration form.
      * @param string $name Scene name.
      */
-    public function ApplySceneAction($name)
+    public function ApplySceneAction(string $name)
     {
         // Check if the scene name is empty
         if ($name == '') {
@@ -2188,7 +2188,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the scene.
      * @return string IPS object ident of the status variable.
      */
-    public function GetSceneUIApplySceneIdent($name)
+    public function GetSceneUIApplySceneIdent(string $name)
     {
         return sprintf(self::VAR_SCENE_UI_APPLY_SCENE_FORMAT, sha1($name));
     }
@@ -2198,7 +2198,7 @@ class PatamiObjectGroup extends Module
      * @param string $name Name of the scene.
      * @return string IPS object ident of the status variable.
      */
-    public function GetSceneUIUpdateSceneIdent($name)
+    public function GetSceneUIUpdateSceneIdent(string $name)
     {
         return sprintf(self::VAR_SCENE_UI_UPDATE_SCENE_FORMAT, sha1($name));
     }
@@ -2329,7 +2329,7 @@ class PatamiObjectGroup extends Module
      * @param bool $value True to switch on, false to switch off.
      * @return bool True if switching was successful, false if not.
      */
-    public function SetSwitch($value)
+    public function SetSwitch(bool $value)
     {
         // Return if the instance is not valid
         if (! $this->IsValid()) {
@@ -2359,7 +2359,7 @@ class PatamiObjectGroup extends Module
             $tag = 'Switch Off';
             $sceneName = $this->GetSceneSwitchOffScene();
         }
-        $this->Debug($tag, sprintf('Scene name: %s', $sceneName));
+        $this->DebugValue($tag, sprintf('Scene name: %s', $sceneName));
 
         // Apply the scene and return the result
         return $this->ApplyScene($sceneName);
@@ -2382,7 +2382,7 @@ class PatamiObjectGroup extends Module
             $sceneName = @$sceneNames[$value];
             if (is_null($sceneName)) {
                 // Log an error if no matching scene could be found
-                $this->Debug('SceneID Action', sprintf('Unmapped value %d', $value));
+                $this->DebugValue('SceneID Action', sprintf('Unmapped value %d', $value));
             } else {
                 // Apply the scene
                 $this->ApplyScene($sceneName);
@@ -2413,7 +2413,7 @@ class PatamiObjectGroup extends Module
             // The status is automatially updated because the variables are monitored by the instance
         } else {
             // Unknown variable
-            $this->Debug('Variable Action', sprintf('Unexpected action for variable %s (value %s)', $ident, $value));
+            $this->DebugValue('Variable Action', sprintf('Unexpected action for variable %s (value %s)', $ident, $value));
         }
     }
 
@@ -2435,7 +2435,7 @@ class PatamiObjectGroup extends Module
                 break;
             default:
                 // Unexpected message received
-                $this->Debug($senderId, sprintf('Unexpected message %d', $messageId));
+                $this->DebugValue($senderId, sprintf('Unexpected message %d', $messageId));
         }
     }
 
@@ -2446,7 +2446,7 @@ class PatamiObjectGroup extends Module
     protected function OnObjectDeleted($objectId)
     {
         // Log the event
-        $this->Debug($objectId, 'Object deleted');
+        $this->DebugValue($objectId, 'Object deleted');
 
         // Remove the object from the list
         $this->DeleteObject($objectId);
@@ -2461,7 +2461,7 @@ class PatamiObjectGroup extends Module
     protected function OnVariableChanged($objectId, $newValue, $oldValue)
     {
         // Log the event
-        $this->Debug($objectId, sprintf('Monitored variable changed (%s => %s)', serialize($oldValue), serialize($newValue)));
+        $this->DebugValue($objectId, sprintf('Monitored variable changed (%s => %s)', serialize($oldValue), serialize($newValue)));
 
         // Update the status variables
         $this->UpdateStatus();
@@ -2505,7 +2505,7 @@ class PatamiObjectGroup extends Module
                 }
             } catch (InvalidObjectException $e) {
                 // There was an error loading the driver
-                $this->Debug('Status Update', 'Unable to load driver for %d', $objectId);
+                $this->DebugValue('Status Update', 'Unable to load driver for %d', $objectId);
             }
         }
 
@@ -2552,7 +2552,7 @@ class PatamiObjectGroup extends Module
         // Update the value
         $variable = $instance->GetChildByIdent(self::VAR_VALUE);
         if ($variable->Get() != $result) {
-            $this->Debug('Status Update', sprintf('New value: %s', $result? 'True': 'False'));
+            $this->DebugValue('Status Update', sprintf('New value: %s', $result? 'True': 'False'));
         }
         $variable->Set($result);
 
@@ -2596,7 +2596,7 @@ class PatamiObjectGroup extends Module
                 }
             } catch (InvalidObjectException $e) {
                 // There was an error loading the driver
-                $this->Debug('Status Update', 'Unable to load driver for %d', $objectId);
+                $this->DebugValue('Status Update', 'Unable to load driver for %d', $objectId);
             }
         }
         if ($objectCount == 0) {
@@ -2613,35 +2613,35 @@ class PatamiObjectGroup extends Module
         /** @var Variable $variable */
         $variable = $instance->GetChildByIdent(self::VAR_VALUE_SUM);
         if ($variable->Get() != $sum) {
-            $this->Debug('Status Update', sprintf('New sum value: %f', $sum));
+            $this->DebugValue('Status Update', sprintf('New sum value: %f', $sum));
         }
         $variable->Set($sum);
 
         // Update the average variable
         $variable = $instance->GetChildByIdent(self::VAR_VALUE_AVERAGE);
         if ($variable->Get() != $average) {
-            $this->Debug('Status Update', sprintf('New average value: %f', $average));
+            $this->DebugValue('Status Update', sprintf('New average value: %f', $average));
         }
         $variable->Set($average);
 
         // Update the minimum variable
         $variable = $instance->GetChildByIdent(self::VAR_VALUE_MINIMUM);
         if ($variable->Get() != $minimum) {
-            $this->Debug('Status Update', sprintf('New minimum value: %f', $minimum));
+            $this->DebugValue('Status Update', sprintf('New minimum value: %f', $minimum));
         }
         $variable->Set($minimum);
 
         // Update the maximum variable
         $variable = $instance->GetChildByIdent(self::VAR_VALUE_MAXIMUM);
         if ($variable->Get() != $maximum) {
-            $this->Debug('Status Update', sprintf('New maximum value: %f', $maximum));
+            $this->DebugValue('Status Update', sprintf('New maximum value: %f', $maximum));
         }
         $variable->Set($maximum);
 
         // Update the difference variable
         $variable = $instance->GetChildByIdent(self::VAR_VALUE_DIFFERENCE);
         if ($variable->Get() != $difference) {
-            $this->Debug('Status Update', sprintf('New difference value: %f', $difference));
+            $this->DebugValue('Status Update', sprintf('New difference value: %f', $difference));
         }
         $variable->Set($difference);
 
@@ -2761,7 +2761,7 @@ class PatamiObjectGroup extends Module
                 $state[$objectId] = $driver->GetState();
             } catch (InvalidObjectException $e) {
                 // There was an error loading the driver
-                $this->Debug('Get State', 'Unable to load driver for %d', $objectId);
+                $this->DebugValue('Get State', 'Unable to load driver for %d', $objectId);
             }
         }
 
@@ -2798,7 +2798,7 @@ class PatamiObjectGroup extends Module
         foreach ($objects as $objectId => $driverClassName) {
             // Skip the object if no state information was passed
             if (! isset($state[$objectId])) {
-                $this->Debug('Set State', sprintf('No state information for %d', $objectId));
+                $this->DebugValue('Set State', sprintf('No state information for %d', $objectId));
                 $failed++;
                 continue;
             }
@@ -2807,15 +2807,15 @@ class PatamiObjectGroup extends Module
                 /** @var StateInterface $driver */
                 $driver = new $driverClassName($objectId);
                 // Set the state of the object
-                $this->Debug($objectId, serialize($state[$objectId]));
+                $this->DebugValue($objectId, serialize($state[$objectId]));
                 $driver->SetState($state[$objectId]);
             } catch (InvalidObjectException $e) {
                 // There was an error loading the driver
-                $this->Debug('Set State', sprintf('Unable to load driver for %d', $objectId));
+                $this->DebugValue('Set State', sprintf('Unable to load driver for %d', $objectId));
                 $failed++;
             } catch (StateException $e) {
                 // There was an error setting the state
-                $this->Debug('Set State', sprintf('Unable to set the state of %d', $objectId));
+                $this->DebugValue('Set State', sprintf('Unable to set the state of %d', $objectId));
                 $failed++;
             }
         }

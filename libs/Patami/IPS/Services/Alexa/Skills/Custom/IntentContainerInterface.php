@@ -58,6 +58,6 @@ interface IntentContainerInterface extends DebugInterface
      * @param string $name Name of the intent configuration property.
      * @return mixed Value of the property.
      */
-    public function ReadIntentProperty(ModuleIntent $intent, $name);
+    public function ReadIntentProperty(ModuleIntent $intent, string $name);
 
 }
