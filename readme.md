@@ -145,3 +145,19 @@ action selection. Older PHP code still loaded in the kernel during a module
 library update may log its previous line numbers; check only fresh events after
 the new build is active. Tests exercise all public signatures, mixed debug,
 loading without the instance interface, and the existing audio/widget routes.
+
+
+### 3.7 Build 4 — object parameter compatibility (passive stage)
+
+Intent property reads take the configured class name instead of a PHP object;
+the original class-scoped property key and value are unchanged. Gateway error
+recording is internal, not exported to the Symcon function registry. The existing
+ACSIntent_Execute(WebHookRequest) route remains intentionally untouched until
+the real Symcon runtime is tested. To check whether a scalar, request-local
+bridge is feasible without serializing an Alexa request, choose "Objektübergabe
+passiv prüfen" under Alexa – Diagnose / Intent-Zuordnung. The probe only calls
+a one-time local capability check on the configured intent; it does not dispatch
+an intent, read a real Alexa request, or actuate devices. The diagnostic result
+shared_runtime means the kernel wrappers share the local PHP registry during
+the probe. No credentials or capability tokens are exposed. A future transition
+requires separate validation of the live signed Alexa widget and voice paths.

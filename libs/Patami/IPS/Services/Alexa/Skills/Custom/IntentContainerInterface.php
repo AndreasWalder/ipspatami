@@ -54,10 +54,10 @@ interface IntentContainerInterface extends DebugInterface
     /**
      * Returns the value of an intent property.
      * This method is called by the intent object embedded in the configuration form,
-     * @param ModuleIntent $intent Intent object.
+     * @param string $intentClass Fully qualified configured intent class name.
      * @param string $name Name of the intent configuration property.
      * @return mixed Value of the property.
      */
-    public function ReadIntentProperty(ModuleIntent $intent, string $name);
+    public function ReadIntentProperty(string $intentClass, string $name);
 
 }
