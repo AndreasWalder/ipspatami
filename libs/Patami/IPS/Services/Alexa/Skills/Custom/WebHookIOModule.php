@@ -318,6 +318,12 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         return (int)$this->ReadPropertyInteger('WidgetEventIntentID');
     }
 
+    /** Advertise six blind actions; the gateway still requires trusted widget provenance. */
+    public function GetWidgetActionContractVersion(): int
+    {
+        return 2;
+    }
+
     public function IsGatewaySignatureVerified()
     {
         return $this->gatewaySignatureVerified === true;
@@ -467,7 +473,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         return json_encode(array(
             'version'=>'3.7',
-            'build'=>5,
+            'build'=>6,'widgetActionContractVersion'=>$this->GetWidgetActionContractVersion(),
             'intentBridgeProbe'=>json_decode((string)$this->GetBuffer('IntentBridgeProbe'),true)?:array('result'=>'not_tested'),
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),

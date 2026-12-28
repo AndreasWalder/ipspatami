@@ -131,7 +131,12 @@ class WebHookRequest extends Request
                 if ($this->sessionId===null) throw new \UnexpectedValueException('widget_music_requires_session');
                 $standard=true;
             } elseif ($kind!=='music'&&$cmd==='rule'&&count($args)===6&&is_string($args[3])
-                &&in_array($args[3],array('OG','EG','KG','ALL','MODE'),true)&&in_array($args[4],array(0,1,2),true)
+                &&(
+                    ($kind==='blinds'&&in_array($args[3],array('OG','EG','ALL'),true)&&in_array($args[4],array(0,1,2,3,4,5),true))
+                    ||($kind==='blinds'&&$args[3]==='KG'&&in_array($args[4],array(0,1,2),true))
+                    ||($kind==='blinds'&&$args[3]==='MODE'&&in_array($args[4],array(0,1),true))
+                    ||($kind==='lights'&&in_array($args[3],array('OG','EG','KG','ALL'),true)&&in_array($args[4],array(0,1),true))
+                )
                 &&is_string($args[5])&&preg_match('/^[a-f0-9]{64}$/D',$args[5])) {
                 // All command and hash checks are repeated by the actual home module.
                 $standard=false;

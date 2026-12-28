@@ -317,7 +317,7 @@ namespace {
     $gateway->properties['ProtectGatewayDebug']=true;
     $gateway->DispatchHTTP();
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'enabled live debug protection retained');
-    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===5,'hotfix build visible in diagnosis');
+    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===6,'hotfix build visible in diagnosis');
     $info=SDK\GatewayDiagnostics::RequestInfo($bad);
     check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
     check(!str_contains(json_encode($info),'test-token'),'no request tokens');
@@ -457,6 +457,16 @@ namespace {
         $rule['request']['arguments']=['iahWidgetV1','blinds','rule','OG',0,str_repeat('a',64)];
         $res=$signed($rule);
         check($calls===++$before && $res->GetText()==='{"version":"1.0","response":{}}','verified INLINE rule is dispatched once and silent');
+        check($gateway->GetWidgetActionContractVersion()===2,'extended widget capability advertised');
+        foreach (array('OG','EG','ALL') as $floor) foreach(array(3,4,5) as $index) {
+            $extended=$rule;$extended['request']['arguments'][3]=$floor;$extended['request']['arguments'][4]=$index;
+            $result=$signed($extended);
+            check($calls===++$before&&$result->GetText()==='{"version":"1.0","response":{}}','signed extended blind action '.$floor.' '.$index);
+        }
+        foreach(array(array('blinds','MODE',3),array('blinds','KG',5),array('blinds','OG',6),array('lights','EG',3),array('lights','MODE',0),array('blinds','EG','3')) as $badAction){
+            $invalid=$rule;$invalid['request']['arguments'][1]=$badAction[0];$invalid['request']['arguments'][3]=$badAction[1];$invalid['request']['arguments'][4]=$badAction[2];
+            $signed($invalid);check($calls===$before,'extended rule scope and integer index enforced');
+        }
         $invalid=$rule;$invalid['request']['arguments'][5]='invalid';
         $signed($invalid);check($calls===$before,'invalid rule hash not routed');
         $invalid=$pair;$invalid['session']['sessionId']='invalid';

@@ -181,3 +181,7 @@ supported; module SDK InstanceIntent is the supported internal execution path.
 The prior passive probe remains available. No Amazon model or Echo/widget
 reconfiguration is required for the library update. Validate on a live Echo
 with a read-only voice query, widget refresh and an existing music control.
+
+### 3.7 Build 6 – erweiterter Jalousien-Widget-Vertrag
+
+Die signierte INLINE-Weiterleitung akzeptiert zusätzlich die Blind-Aktionsindizes 3 (Mitte), 4 (Lüften) und 5 (Stop) für EG/OG/ALL. MODE bleibt auf 0/1 und Licht auf 0/1 begrenzt; alte Keller-Befehle bleiben nur im bisherigen Bereich 0–2 kompatibel. `ACSWebHook_GetWidgetActionContractVersion` signalisiert Vertrag 2. Alle Identitäts-, Signatur-, Zeit- und Handlerprüfungen, die skalare Laufzeitübergabe und die Prüfung des Hashes im Hausmodul bleiben unverändert. Kein neuer Aktorzugriff im Gateway.
