@@ -2670,8 +2670,8 @@ class PatamiObjectGroup extends Module
                     $value = $difference;
                     break;
                 default:
-                    // Something went wrong, skip the rule
-                    continue;
+                    // Unknown reference value: skip the entire rule, not just the switch.
+                    continue 2;
             }
             // Get the comparison values
             $ident = $this->GetValueRuleComparisonValue1Ident($name);
@@ -2716,9 +2716,8 @@ class PatamiObjectGroup extends Module
                     $result = ! (($value >= $comparisonValue1) && ($value <= $comparisonValue2));
                     break;
                 default:
-                    // Something went wrong, skip the rule
-                    $result = false;
-                    continue;
+                    // Unknown comparator: skip the entire rule, not just the switch.
+                    continue 2;
             }
             // Update the status values
             $ident = $this->GetValueRuleValueIdent($name);

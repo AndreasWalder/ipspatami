@@ -24,5 +24,12 @@ jobs:
             php -l "libs/Patami/IPS/Services/Alexa/Skills/Custom/$f.php" || exit 1
           done
           php -l tests/audio-callbacks.php
+          for f in "Object Group/module.php" "Split RGB/module.php" "libs/Patami/IPS/Modules/Module.php" "tests/module-compatibility.php"; do
+            output=$(php -d error_reporting=22527 -l "$f" 2>&1) || { echo "$output"; exit 1; }
+            echo "$output"
+            if grep -E 'Warning:|Parse error:|Fatal error:' <<< "$output"; then exit 1; fi
+          done
       - name: Audio callback regression tests
         run: php tests/audio-callbacks.php
+      - name: Legacy module compatibility
+        run: php -d error_reporting=22527 tests/module-compatibility.php

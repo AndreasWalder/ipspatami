@@ -12,6 +12,10 @@ namespace Patami\IPS\IO {
         public $buffers = [];
         public $debug = [];
         public $fields = [];
+        public $instanceInterfaceAvailable = true;
+        public $booleanReads = 0;
+        public $liveDebugInput = '';
+        public $throwDuringDispatch = false;
         public function GetId() { return $this->InstanceID; }
         public function Debug($tag, $message, array $data = null) {
             $this->debug[] = [$tag,$message,$data];
@@ -21,7 +25,15 @@ namespace Patami\IPS\IO {
         public function RegisterPropertyBoolean($n,$v) { $this->properties[$n]=$v; }
         public function RegisterPropertyInteger($n,$v) { $this->properties[$n]=$v; }
         public function RegisterPropertyString($n,$v) { $this->properties[$n]=$v; }
-        public function ReadPropertyBoolean($n) { return (bool)($this->properties[$n]??false); }
+        public function ReadPropertyBoolean($n) {
+            $this->booleanReads++;
+            if (!$this->instanceInterfaceAvailable) trigger_error('InstanceInterface is not available', E_USER_WARNING);
+            return (bool)($this->properties[$n]??false);
+        }
+        protected function ProcessData() {
+            $this->Debug('Incoming Request Data',$this->liveDebugInput);
+            if ($this->throwDuringDispatch) throw new \RuntimeException('simulated dispatch failure');
+        }
         public function ReadPropertyString($n) { return (string)($this->properties[$n]??''); }
         public function ReadPropertyInteger($n) { return (int)($this->properties[$n]??0); }
         public function GetBuffer($n) { return $this->buffers[$n]??''; }
@@ -81,6 +93,7 @@ namespace {
     class GatewayIO extends SDK\WebHookIOModule {
         public function Dispatch($data) { return $this->ProcessRequest(json_encode($data)); }
         public function Form() { return $this->GetConfigurationFormData(); }
+        public function DispatchHTTP() { return $this->ProcessData(); }
         public function GetLocale() { return 'de-DE'; }
     }
     function ACSIntent_GetParentId($id) { return in_array($id,[42,44],true) ? 7 : 99; }
@@ -200,6 +213,32 @@ namespace {
     check($calls===$old,'unsigned audio callback rejected');
     $gateway->Debug('Incoming Request Data',json_encode($bad));
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'raw debug sanitized');
+    // Simulate Symcon reflecting/reloading a module before its instance interface is available.
+    $gateway->instanceInterfaceAvailable=false;
+    $before=$gateway->booleanReads;
+    $warnings=[];
+    set_error_handler(static function($severity,$message)use(&$warnings){$warnings[]=$message;return true;});
+    try {
+        $gateway->Debug('Incoming Request Data',json_encode($bad),['secret'=>'test-user']);
+    } finally { restore_error_handler(); }
+    check($gateway->booleanReads===$before&&$warnings===[],'reload debug never reads instance properties');
+    check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'reload debug remains redacted');
+    $gateway->instanceInterfaceAvailable=true;
+    $gateway->liveDebugInput=json_encode($bad);
+    $gateway->properties['ProtectGatewayDebug']=false;
+    $gateway->DispatchHTTP();
+    check(str_contains(json_encode(end($gateway->debug)),'test-user'),'explicit local raw debug applies only in live request');
+    $gateway->Debug('Incoming Request Data',json_encode($bad));
+    check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'debug restored to protected after live request');
+    $gateway->throwDuringDispatch=true;
+    rejects(function()use($gateway){$gateway->DispatchHTTP();},'simulated HTTP dispatch error');
+    $gateway->throwDuringDispatch=false;
+    $gateway->Debug('Incoming Request Data',json_encode($bad));
+    check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'debug restored to protected after exception');
+    $gateway->properties['ProtectGatewayDebug']=true;
+    $gateway->DispatchHTTP();
+    check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'enabled live debug protection retained');
+    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===2,'hotfix build visible in diagnosis');
     $info=SDK\GatewayDiagnostics::RequestInfo($bad);
     check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
     check(!str_contains(json_encode($info),'test-token'),'no request tokens');

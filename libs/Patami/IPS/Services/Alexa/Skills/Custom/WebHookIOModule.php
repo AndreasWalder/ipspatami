@@ -353,15 +353,34 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
         }
     }
 
-    /** The raw debug switch only affects this WebHook, not the action scripts or other modules. */
+    /** Fail closed outside the actual HTTP request; Debug also runs during module loading. */
+    private $protectGatewayDebug = true;
+ 
+    protected function ProcessData()
+    {
+        // The instance interface is available on live WebHook dispatch only.
+        // Never read a property from Debug itself: the kernel also uses it during reflection/reloads.
+        $this->protectGatewayDebug=true;
+        try {
+            try {
+                $this->protectGatewayDebug=$this->ReadPropertyBoolean('ProtectGatewayDebug');
+            } catch (\Throwable $ignored) {
+                $this->protectGatewayDebug=true;
+            }
+            return parent::ProcessData();
+        } finally {
+            $this->protectGatewayDebug=true;
+        }
+    }
+
+    /** The raw debug switch only affects live requests on this WebHook, never module loading. */
     public function Debug($tag, $message, array $data = null)
     {
-        try {
-            if ($this->ReadPropertyBoolean('ProtectGatewayDebug')) {
-                $message=GatewayDiagnostics::SafeDebug($tag,$message);
-                $data=null;
-            }
-        } catch (\Throwable $ignored) {}
+        if ($this->protectGatewayDebug) {
+            try { $message=GatewayDiagnostics::SafeDebug($tag,$message); }
+            catch (\Throwable $ignored) { $message='[Details geschützt]'; }
+            $data=null;
+        }
         return parent::Debug($tag,$message,$data);
     }
 
@@ -438,6 +457,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         return json_encode(array(
             'version'=>'3.7',
+            'build'=>2,
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),
             'protectDebug'=>$this->ReadPropertyBoolean('ProtectGatewayDebug'),
