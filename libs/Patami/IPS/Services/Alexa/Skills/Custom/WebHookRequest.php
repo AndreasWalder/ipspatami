@@ -127,7 +127,12 @@ class WebHookRequest extends Request
             $cmd=$args[2]??null;$kind=$args[1];
             if (in_array($cmd,array('pair','refresh'),true)&&count($args)===3) {
                 $standard=$cmd==='pair';
-            } elseif ($kind==='general'&&count($args)===3&&in_array($cmd,array('home','webfront','tile'),true)) {
+            } elseif ($kind==='general'&&(
+                (count($args)===3&&in_array($cmd,array('home','webfront','tile'),true))
+                ||(count($args)===4&&in_array($cmd,array('webfront','tile'),true)
+                    &&in_array($args[3],array('allowed','blocked','failed','manual'),true)
+                    &&is_string($request['token']??null)&&preg_match('/^iah-local-[a-f0-9]{32}$/D',$request['token']))
+            )) {
                 if ($this->sessionId===null) throw new \UnexpectedValueException('widget_navigation_requires_session');
                 $standard=true;
             } elseif ($kind==='music'&&count($args)===3&&in_array($cmd,array('open','pause','resume','previous','next','stop'),true)) {
