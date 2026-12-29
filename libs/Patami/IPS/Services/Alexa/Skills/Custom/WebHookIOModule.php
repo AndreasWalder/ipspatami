@@ -473,7 +473,7 @@ abstract class WebHookIOModule extends BaseWebHookIOModule implements IOInterfac
     {
         return json_encode(array(
             'version'=>'3.7',
-            'build'=>7,'widgetActionContractVersion'=>$this->GetWidgetActionContractVersion(),
+            'build'=>8,'widgetActionContractVersion'=>$this->GetWidgetActionContractVersion(),
             'intentBridgeProbe'=>json_decode((string)$this->GetBuffer('IntentBridgeProbe'),true)?:array('result'=>'not_tested'),
             'webhook'=>(int)$this->InstanceID,
             'signatureMode'=>(int)$this->ReadPropertyInteger('GatewaySignatureMode'),
