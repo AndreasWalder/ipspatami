@@ -77,7 +77,7 @@ class WebHookRequest extends Request
         'Alexa.DataStore.PackageManager.InstallationError',
         'Alexa.DataStore.DataStoreError'
     );
-    const WIDGET_PACKAGES = array('IAHJalousien','IAHLicht','IAHHausmusik');
+    const WIDGET_PACKAGES = array('IAHJalousien','IAHLicht','IAHHausmusik','IAHAllgemein');
 
     public static function IsWidgetEnvelope(array $data)
     {
@@ -122,11 +122,14 @@ class WebHookRequest extends Request
         $standard=false;
         if ($type===self::TYPE_APL_USER_EVENT) {
             $args=$request['arguments'];
-            if (array_values($args)!==$args||!in_array($args[1]??null,array('blinds','lights','music'),true))
+            if (array_values($args)!==$args||!in_array($args[1]??null,array('blinds','lights','music','general'),true))
                 throw new \UnexpectedValueException('widget_arguments_invalid');
             $cmd=$args[2]??null;$kind=$args[1];
             if (in_array($cmd,array('pair','refresh'),true)&&count($args)===3) {
                 $standard=$cmd==='pair';
+            } elseif ($kind==='general'&&count($args)===3&&in_array($cmd,array('home','webfront','tile'),true)) {
+                if ($this->sessionId===null) throw new \UnexpectedValueException('widget_navigation_requires_session');
+                $standard=true;
             } elseif ($kind==='music'&&count($args)===3&&in_array($cmd,array('open','pause','resume','previous','next','stop'),true)) {
                 if ($this->sessionId===null) throw new \UnexpectedValueException('widget_music_requires_session');
                 $standard=true;
