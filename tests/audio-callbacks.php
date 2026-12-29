@@ -317,7 +317,7 @@ namespace {
     $gateway->properties['ProtectGatewayDebug']=true;
     $gateway->DispatchHTTP();
     check(!str_contains(json_encode(end($gateway->debug)),'test-user'),'enabled live debug protection retained');
-    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===6,'hotfix build visible in diagnosis');
+    check(json_decode($gateway->GetGatewayDiagnostics(),true)['build']===7,'hotfix build visible in diagnosis');
     $info=SDK\GatewayDiagnostics::RequestInfo($bad);
     check($info['intent']==='GetHaus' && $info['session'],'request structural summary');
     check(!str_contains(json_encode($info),'test-token'),'no request tokens');
@@ -453,6 +453,19 @@ namespace {
         $pair['session']=$bad['session'];
         $res=$signed($pair);
         check($calls===++$before && isset($res->GetData()['response']['outputSpeech']),'real session pair permits speech');
+        foreach(['home','webfront','tile'] as $target){
+            $general=$pair;
+            $general['request']['arguments']=['iahWidgetV1','general',$target];
+            $res=$signed($general);
+            check($calls===++$before && isset($res->GetData()['response']['outputSpeech']),'general session '.$target);
+            unset($general['session']);
+            $signed($general);
+            check($calls===$before,'no session rejected '.$target);
+        }
+        $general=$pair;
+        $general['request']['arguments']=['iahWidgetV1','general','unknown'];
+        $signed($general);
+        check($calls===$before,'unknown navigation rejected');
         $rule=$pair;unset($rule['session']);
         $rule['request']['arguments']=['iahWidgetV1','blinds','rule','OG',0,str_repeat('a',64)];
         $res=$signed($rule);
