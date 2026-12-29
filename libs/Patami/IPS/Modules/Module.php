@@ -229,6 +229,10 @@ abstract class Module extends \IPSModule implements DebugInterface
     {
         // Get the configuration form data
         $data = $this->GetConfigurationFormData();
+        $meta = json_decode((string)file_get_contents(dirname(__DIR__, 4) . '/library.json'), true);
+        $title = sprintf('%s · Version %s · Build %s', $meta['name'] ?? 'Patami', $meta['version'] ?? $this->library->GetVersion(), $meta['build'] ?? '–');
+        if (!isset($data['elements'])) $data['elements'] = array();
+        array_unshift($data['elements'], array('type'=>'Label', 'caption'=>$title, 'label'=>$title));
 
         if (count($data['actions']) > 0) {
             array_push($data['actions'],
@@ -250,7 +254,7 @@ abstract class Module extends \IPSModule implements DebugInterface
                 array(
                     'type' => 'Button',
                     'label' => Translator::Get('patami.framework.module.form.actions.new_issue.button'),
-                    'onClick' => sprintf("echo '%s'", $newIssueUrl)
+                    'onClick' => self::linkAction($newIssueUrl)
                 )
             );
         };
@@ -311,7 +315,7 @@ abstract class Module extends \IPSModule implements DebugInterface
                 array(
                     'type' => 'Button',
                     'label' => Translator::Get('patami.framework.module.form.actions.about.license_button'),
-                    'onClick' => sprintf("echo '%s'", $licenseUrl)
+                    'onClick' => self::linkAction($licenseUrl)
                 )
             );
         };
@@ -336,7 +340,7 @@ abstract class Module extends \IPSModule implements DebugInterface
                 array(
                     'type' => 'Button',
                     'label' => Translator::Get('patami.framework.module.form.actions.documentation.documentation_button'),
-                    'onClick' => sprintf("echo '%s'", $documentationUrl)
+                    'onClick' => self::linkAction($documentationUrl)
                 )
             );
         };
@@ -345,7 +349,7 @@ abstract class Module extends \IPSModule implements DebugInterface
                 array(
                     'type' => 'Button',
                     'label' => Translator::Get('patami.framework.module.form.actions.documentation.release_notes_button'),
-                    'onClick' => sprintf("echo '%s'", $releaseNotesUrl)
+                    'onClick' => self::linkAction($releaseNotesUrl)
                 )
             );
         };
@@ -356,6 +360,11 @@ abstract class Module extends \IPSModule implements DebugInterface
         }
 
         return json_encode($data);
+    }
+
+    protected static function linkAction($url)
+    {
+        return 'echo ' . var_export((string)$url, true) . ';';
     }
 
     /**

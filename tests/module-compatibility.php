@@ -31,6 +31,7 @@ namespace {
     });
     class CompatModule extends \Patami\IPS\Modules\Module {
         public function __construct(){}
+        public function linkForTest($url){return self::linkAction($url);}
         public function exerciseDebug(){return $this->DebugValue(123,['a'=>true]);}
         public function exercise(){
             return [
@@ -86,5 +87,10 @@ namespace {
             }
         }
     }
+    $link="https://example.test/what's-new?q=1";
+    $action=(new CompatModule())->linkForTest($link);
+    check(substr($action,-1)===';' && $action==='echo '.var_export($link,true).';','complete escaped form action');
+    ob_start();eval($action);$out=ob_get_clean();
+    check($out===$link,'form action returns exact URL');
     echo "PASS: internal helpers, mixed debug, Object Group guards, all eight module public signatures\n";
 }
