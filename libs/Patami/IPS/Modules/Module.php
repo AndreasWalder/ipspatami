@@ -234,6 +234,7 @@ abstract class Module extends \IPSModule implements DebugInterface
         if (!isset($data['elements'])) $data['elements'] = array();
         array_unshift($data['elements'], array('type'=>'Label', 'caption'=>$title, 'label'=>$title));
 
+        $moduleActionCount = count($data['actions']);
         if (count($data['actions']) > 0) {
             array_push($data['actions'],
                 array(
@@ -354,12 +355,33 @@ abstract class Module extends \IPSModule implements DebugInterface
             );
         };
 
+        $supportActions = array_splice($data['actions'], $moduleActionCount);
+        if ($supportActions) {
+            $data['actions'][] = array('type'=>'ExpansionPanel', 'caption'=>'Info, Hilfe und Support', 'expanded'=>false, 'items'=>$supportActions);
+        }
+
         // Remove actions element if it is empty
         if (count($data['actions']) == 0) {
             unset($data['actions']);
         }
 
-        return json_encode($data);
+        require_once dirname(__DIR__, 4) . '/libs/AWFormStandard.php';
+        return \AWFormStandard202701::render(json_encode($data), dirname(__DIR__, 4) . '/library.json', $this->GetModulePrefix(), 'Patami', true);
+    }
+
+
+    /** Explicit UI refresh only; do not apply settings or operate devices. */
+    public function RefreshConfigurationForm(): bool
+    {
+        if (function_exists('IPS_HasChanges') && IPS_HasChanges($this->InstanceID)) {
+            echo 'Es gibt offene Einstellungen. Bitte zuerst Übernehmen.';
+            return false;
+        }
+        if (!method_exists($this, 'ReloadForm')) {
+            echo 'Formularaktualisierung ist in dieser Symcon-Version nicht verfügbar.';
+            return false;
+        }
+        return $this->ReloadForm() !== false;
     }
 
     protected static function linkAction($url)
